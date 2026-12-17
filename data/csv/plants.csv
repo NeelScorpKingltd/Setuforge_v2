@@ -1,0 +1,4 @@
+plant_id,name,city,country_code,production_days
+PL01,Pune Assembly,Pune,IN,3
+PL02,Noida Assembly,Noida,IN,3
+PL03,Chennai Assembly,Chennai,IN,4

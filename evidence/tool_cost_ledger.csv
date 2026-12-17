@@ -1,0 +1,4 @@
+provider,capability,mode,pricing_url,checked_on,usage,actual_cost,currency,notes
+OpenChat,LLM explanation,not_configured,,,,,INR,Configure endpoint and record measured tokens.
+Supabase,Postgres and Auth,not_configured,,,,,INR,Configure project and record plan/quota.
+Pinecone,document retrieval,not_configured,,,,,INR,Configure index and record vector usage.

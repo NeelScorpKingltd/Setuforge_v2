@@ -1,0 +1,31 @@
+component_id,name,hs_code,base_uom
+C01,Control MCU,8542,PC
+C02,Power Management IC,8542,PC
+C03,Resistor Pack,8504,PC
+C04,Ceramic Capacitor,8532,PC
+C05,Connector,8533,PC
+C06,Inductor,8536,PC
+C07,Relay,8504,PC
+C08,Thermal Pad,8532,PC
+C09,PCB Substrate,8533,PC
+C10,Voltage Regulator,8536,PC
+C11,Display Module,8504,PC
+C12,Sensor,8532,PC
+C13,Switch,8533,PC
+C14,Optocoupler,8536,PC
+C15,Oscillator,8504,PC
+C16,Transformer,8532,PC
+C17,Fuse,8533,PC
+C18,Terminal Block,8536,PC
+C19,Housing,8504,PC
+C20,Cable Assembly,8532,PC
+C21,LED,8533,PC
+C22,Diode,8536,PC
+C23,Transistor,8504,PC
+C24,Heat Sink,8532,PC
+C25,Battery Holder,8533,PC
+C26,Antenna,8536,PC
+C27,Memory Module,8504,PC
+C28,Shield,8532,PC
+C29,Fan,8533,PC
+C30,Gasket,8536,PC

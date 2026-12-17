@@ -1,0 +1,44 @@
+{
+  "repository": "https://github.com/akarshrajsingh7/supplychain-copilot",
+  "commit": "c69bf71c728c6b2a3c4f61b54830363ed186aa13",
+  "retrieved_on": "2026-12-05",
+  "files": [
+    {
+      "path": "README.md",
+      "url": "https://github.com/akarshrajsingh7/supplychain-copilot/blob/c69bf71c728c6b2a3c4f61b54830363ed186aa13/README.md",
+      "sha256": "f84c18d325aa3e4104f096902a8e833834b6ee25b9d750fd93805e9987096b7a",
+      "size_bytes": 19562
+    },
+    {
+      "path": "docs/JUDGING_ALIGNMENT.md",
+      "url": "https://github.com/akarshrajsingh7/supplychain-copilot/blob/c69bf71c728c6b2a3c4f61b54830363ed186aa13/docs/JUDGING_ALIGNMENT.md",
+      "sha256": "c3458d9b9febd799f2ff615f2583cbfef06fb69cac48e5663e41f978ee3af566",
+      "size_bytes": 10603
+    },
+    {
+      "path": "docs/DATA_GUIDE.md",
+      "url": "https://github.com/akarshrajsingh7/supplychain-copilot/blob/c69bf71c728c6b2a3c4f61b54830363ed186aa13/docs/DATA_GUIDE.md",
+      "sha256": "f4adbbde86005d433f3934e8e0bcd3dda15bd3a2e3cd4584b00754023d5024eb",
+      "size_bytes": 17828
+    },
+    {
+      "path": "backend/data/seed_supply_chain.json",
+      "url": "https://github.com/akarshrajsingh7/supplychain-copilot/blob/c69bf71c728c6b2a3c4f61b54830363ed186aa13/backend/data/seed_supply_chain.json",
+      "sha256": "d7236849a8f837df3643d2fa8ba7516a231793f95738ac359b1fde6a8557c8ea",
+      "size_bytes": 35719
+    },
+    {
+      "path": "backend/data/tariff_event.json",
+      "url": "https://github.com/akarshrajsingh7/supplychain-copilot/blob/c69bf71c728c6b2a3c4f61b54830363ed186aa13/backend/data/tariff_event.json",
+      "sha256": "160baa73e322b219ee17c0bac5c1db9314a0a5ea28c546c261fa1c6c5ec79a87",
+      "size_bytes": 364
+    },
+    {
+      "path": "scripts/generate_data.py",
+      "url": "https://github.com/akarshrajsingh7/supplychain-copilot/blob/c69bf71c728c6b2a3c4f61b54830363ed186aa13/scripts/generate_data.py",
+      "sha256": "0fbfe6173313f4615b188c7d2e0488e5dbf7bab346d956d783383a8303290786",
+      "size_bytes": 5633
+    }
+  ],
+  "redistribution": "Original source files are not bundled. Links refer to upstream owner-controlled files."
+}

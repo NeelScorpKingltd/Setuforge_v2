@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "setuforge-electronics"
+version = "0.1.0"
+description = "Evidence-grounded supply-chain recovery workspace"
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn[standard]>=0.30,<1",
+  "pydantic>=2.8,<3",
+  "pydantic-settings>=2.4,<3",
+  "httpx>=0.27,<1",
+  "python-dotenv>=1.0,<2",
+  "langgraph>=0.2,<1",
+  "supabase>=2.7,<3",
+  "pinecone>=5,<7",
+  "reportlab>=4.2,<5",
+  "pytest>=8,<9",
+]
+
+[project.optional-dependencies]
+dev = ["ruff>=0.6,<1", "mypy>=1.11,<2"]
+
+[tool.setuptools]
+package-dir = {"" = "codebase"}
+
+[tool.setuptools.packages.find]
+where = ["codebase"]
+
+[tool.pytest.ini_options]
+pythonpath = ["codebase"]
+testpaths = ["codebase/tests"]

@@ -1,0 +1,36 @@
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+
+CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE countries (country_code TEXT PRIMARY KEY, country_name TEXT NOT NULL);
+CREATE TABLE plants (plant_id TEXT PRIMARY KEY, name TEXT NOT NULL, city TEXT NOT NULL, country_code TEXT NOT NULL REFERENCES countries, production_days INTEGER NOT NULL CHECK(production_days>0));
+CREATE TABLE suppliers (supplier_id TEXT PRIMARY KEY, name TEXT NOT NULL, country_code TEXT NOT NULL REFERENCES countries, on_time_rate DOUBLE PRECISION NOT NULL, quality_pass_rate DOUBLE PRECISION NOT NULL, active INTEGER NOT NULL CHECK(active IN (0,1)), updated_at TEXT NOT NULL);
+CREATE TABLE components (component_id TEXT PRIMARY KEY, name TEXT NOT NULL, hs_code TEXT NOT NULL, base_uom TEXT NOT NULL CHECK(base_uom='PC'));
+CREATE TABLE products (product_id TEXT PRIMARY KEY, name TEXT NOT NULL, plant_id TEXT NOT NULL REFERENCES plants, unit_revenue_inr DOUBLE PRECISION NOT NULL CHECK(unit_revenue_inr>0), contribution_margin_rate DOUBLE PRECISION NOT NULL);
+CREATE TABLE bom (product_id TEXT NOT NULL REFERENCES products, component_id TEXT NOT NULL REFERENCES components, pieces_per_product INTEGER NOT NULL CHECK(pieces_per_product>0), PRIMARY KEY(product_id,component_id));
+CREATE TABLE customers (customer_id TEXT PRIMARY KEY, name TEXT NOT NULL, priority TEXT NOT NULL CHECK(priority IN ('CRITICAL','NORMAL','LOW')), region TEXT NOT NULL);
+CREATE TABLE sales_orders (order_id TEXT PRIMARY KEY, customer_id TEXT NOT NULL REFERENCES customers, plant_id TEXT NOT NULL REFERENCES plants, due_date TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('OPEN','CANCELLED','SHIPPED')), created_at TEXT NOT NULL);
+CREATE TABLE sales_order_lines (line_id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES sales_orders, product_id TEXT NOT NULL REFERENCES products, quantity INTEGER NOT NULL CHECK(quantity>0), unit_revenue_inr DOUBLE PRECISION NOT NULL CHECK(unit_revenue_inr>0));
+CREATE TABLE inventory (inventory_id TEXT PRIMARY KEY, plant_id TEXT NOT NULL REFERENCES plants, component_id TEXT NOT NULL REFERENCES components, on_hand_pieces INTEGER NOT NULL CHECK(on_hand_pieces>=0), reserved_elsewhere_pieces INTEGER NOT NULL CHECK(reserved_elsewhere_pieces>=0), quarantine_pieces INTEGER NOT NULL CHECK(quarantine_pieces>=0), as_of TEXT NOT NULL, UNIQUE(plant_id,component_id), CHECK(reserved_elsewhere_pieces+quarantine_pieces<=on_hand_pieces));
+CREATE TABLE inbound_shipments (inbound_id TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers, component_id TEXT NOT NULL REFERENCES components, plant_id TEXT NOT NULL REFERENCES plants, quantity_pieces INTEGER NOT NULL CHECK(quantity_pieces>0), expected_arrival_date TEXT NOT NULL, import_date TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('CONFIRMED','PENDING','CANCELLED')), updated_at TEXT NOT NULL);
+CREATE TABLE supplier_capacity (capacity_id TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers, window_start TEXT NOT NULL, window_end TEXT NOT NULL, spare_pieces INTEGER NOT NULL CHECK(spare_pieces>=0), as_of TEXT NOT NULL, UNIQUE(supplier_id,window_start,window_end));
+CREATE TABLE supplier_offers (offer_id TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers, component_id TEXT NOT NULL REFERENCES components, plant_id TEXT NOT NULL REFERENCES plants, mode TEXT NOT NULL CHECK(mode IN ('REGULAR','EXPEDITE')), currency TEXT NOT NULL, price_per_quote_unit DOUBLE PRECISION NOT NULL CHECK(price_per_quote_unit>=0), quote_unit TEXT NOT NULL, pieces_per_quote_unit INTEGER CHECK(pieces_per_quote_unit>0), freight_per_piece_inr DOUBLE PRECISION NOT NULL CHECK(freight_per_piece_inr>=0), moq_pieces INTEGER NOT NULL CHECK(moq_pieces>0), order_multiple_pieces INTEGER NOT NULL CHECK(order_multiple_pieces>0), offer_cap_pieces INTEGER NOT NULL CHECK(offer_cap_pieces>=0), expected_arrival_date TEXT NOT NULL, import_date TEXT NOT NULL, valid_until TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE qualifications (qualification_id TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers, component_id TEXT NOT NULL REFERENCES components, plant_id TEXT NOT NULL REFERENCES plants, status TEXT NOT NULL CHECK(status IN ('APPROVED','PENDING','SUSPENDED')), valid_from TEXT NOT NULL, valid_until TEXT NOT NULL, source_doc_id TEXT NOT NULL);
+CREATE TABLE fx_rates (rate_id TEXT PRIMARY KEY, from_currency TEXT NOT NULL, to_currency TEXT NOT NULL, rate DOUBLE PRECISION NOT NULL CHECK(rate>0), valid_on TEXT NOT NULL, source_doc_id TEXT NOT NULL);
+CREATE TABLE tariff_policies (policy_id TEXT PRIMARY KEY, origin_country TEXT NOT NULL REFERENCES countries, destination_country TEXT NOT NULL REFERENCES countries, hs_code TEXT NOT NULL, rate DOUBLE PRECISION NOT NULL CHECK(rate>=0 AND rate<=1), effective_from TEXT NOT NULL, effective_until TEXT, announced_at TEXT NOT NULL, source_doc_id TEXT NOT NULL);
+CREATE TABLE disruptions (event_id TEXT PRIMARY KEY, event_type TEXT NOT NULL, announced_at TEXT NOT NULL, effective_from TEXT NOT NULL, policy_id TEXT REFERENCES tariff_policies, title TEXT NOT NULL, source_doc_id TEXT NOT NULL);
+CREATE TABLE supplier_messages (message_id TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers, component_id TEXT REFERENCES components, received_at TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, source_doc_id TEXT NOT NULL);
+CREATE TABLE documents (doc_id TEXT PRIMARY KEY, relative_path TEXT NOT NULL, source_type TEXT NOT NULL, source_ref TEXT NOT NULL, issued_at TEXT NOT NULL, trusted_for TEXT NOT NULL, sha256 TEXT NOT NULL);
+CREATE TABLE contact_endpoints (contact_id TEXT PRIMARY KEY, owner_type TEXT NOT NULL, owner_id TEXT NOT NULL, label TEXT NOT NULL, endpoint TEXT NOT NULL, synthetic INTEGER NOT NULL CHECK(synthetic=1));
+CREATE TABLE historical_purchase_orders (po_id TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers, component_id TEXT NOT NULL REFERENCES components, plant_id TEXT NOT NULL REFERENCES plants, ordered_at TEXT NOT NULL, promised_date TEXT NOT NULL, quantity_pieces INTEGER NOT NULL, unit_price_inr DOUBLE PRECISION NOT NULL, status TEXT NOT NULL);
+CREATE TABLE historical_receipts (receipt_id TEXT PRIMARY KEY, po_id TEXT NOT NULL UNIQUE REFERENCES historical_purchase_orders, received_date TEXT NOT NULL, received_pieces INTEGER NOT NULL, rejected_pieces INTEGER NOT NULL);
+CREATE TABLE operational_events (log_id TEXT PRIMARY KEY, entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, event_time TEXT NOT NULL, event_type TEXT NOT NULL, source_doc_id TEXT NOT NULL, details_json TEXT NOT NULL);
+CREATE VIEW v_open_component_demand AS
+ SELECT o.plant_id,b.component_id,SUM(l.quantity*b.pieces_per_product) AS demand_pieces
+ FROM sales_orders o JOIN sales_order_lines l USING(order_id) JOIN bom b USING(product_id)
+ WHERE o.status='OPEN' GROUP BY o.plant_id,b.component_id;
+CREATE VIEW v_available_inventory AS
+ SELECT inventory_id,plant_id,component_id,on_hand_pieces-reserved_elsewhere_pieces-quarantine_pieces AS available_pieces,as_of FROM inventory;
+CREATE INDEX ix_order_due ON sales_orders(plant_id,status,due_date);
+CREATE INDEX ix_offer_component ON supplier_offers(component_id,plant_id);
+CREATE INDEX ix_message_supplier ON supplier_messages(supplier_id,received_at);

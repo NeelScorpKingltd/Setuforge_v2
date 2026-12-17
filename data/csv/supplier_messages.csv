@@ -1,0 +1,25 @@
+message_id,supplier_id,component_id,received_at,subject,body,source_doc_id
+MSG001,S02,C01,2026-11-02T07:30:00+05:30,Capacity update,"We can provide 2500 pieces in the November window. This is total spare capacity, not per order.",DOC-MSG001
+MSG002,S02,C01,2026-10-20T10:00:00+05:30,Older indicative offer,We might accommodate 6000 pieces if our other customer cancels. This is NOT confirmed.,DOC-MSG002
+MSG003,S01,C01,2026-11-02T07:30:00+05:30,Early dispatch window,Expedited offer OF002 has room for 1000 pieces; confirmed import date 11 November. Additional dispatch volume is unavailable.,DOC-MSG003
+MSG004,S03,C01,2026-11-02T07:30:00+05:30,Qualification and availability,Offer OF004 is approved for PL01. Available volume is 1800 pieces.,DOC-MSG004
+MSG005,S04,C02,2026-11-02T07:30:00+05:30,Domestic quote,Offer OF006 supplies 3000 pieces at INR 235 plus INR 15 freight per piece.,DOC-MSG005
+MSG006,S10,C08,2026-11-02T07:30:00+05:30,November supply update 05,Please consult structured offer and capacity records for confirmed quantities. Message reference 05.,DOC-MSG006
+MSG007,S11,C09,2026-11-02T07:30:00+05:30,November supply update 06,Please consult structured offer and capacity records for confirmed quantities. Message reference 06.,DOC-MSG007
+MSG008,S12,C10,2026-11-02T07:30:00+05:30,November supply update 07,Please consult structured offer and capacity records for confirmed quantities. Message reference 07.,DOC-MSG008
+MSG009,S13,C11,2026-11-02T07:30:00+05:30,November supply update 08,Please consult structured offer and capacity records for confirmed quantities. Message reference 08.,DOC-MSG009
+MSG010,S14,C12,2026-11-02T07:30:00+05:30,November supply update 09,Please consult structured offer and capacity records for confirmed quantities. Message reference 09.,DOC-MSG010
+MSG011,S15,C13,2026-11-02T07:30:00+05:30,November supply update 10,Please consult structured offer and capacity records for confirmed quantities. Message reference 10.,DOC-MSG011
+MSG012,S16,C14,2026-11-02T07:30:00+05:30,November supply update 11,Please consult structured offer and capacity records for confirmed quantities. Message reference 11.,DOC-MSG012
+MSG013,S17,C15,2026-11-02T07:30:00+05:30,November supply update 12,Please consult structured offer and capacity records for confirmed quantities. Message reference 12.,DOC-MSG013
+MSG014,S18,C16,2026-11-02T07:30:00+05:30,November supply update 13,Please consult structured offer and capacity records for confirmed quantities. Message reference 13.,DOC-MSG014
+MSG015,S05,C17,2026-11-02T07:30:00+05:30,November supply update 14,Please consult structured offer and capacity records for confirmed quantities. Message reference 14.,DOC-MSG015
+MSG016,S06,C18,2026-11-02T07:30:00+05:30,November supply update 15,Please consult structured offer and capacity records for confirmed quantities. Message reference 15.,DOC-MSG016
+MSG017,S07,C19,2026-11-02T07:30:00+05:30,November supply update 16,Please consult structured offer and capacity records for confirmed quantities. Message reference 16.,DOC-MSG017
+MSG018,S08,C20,2026-11-02T07:30:00+05:30,November supply update 17,Please consult structured offer and capacity records for confirmed quantities. Message reference 17.,DOC-MSG018
+MSG019,S09,C21,2026-11-02T07:30:00+05:30,November supply update 18,Please consult structured offer and capacity records for confirmed quantities. Message reference 18.,DOC-MSG019
+MSG020,S10,C22,2026-11-02T07:30:00+05:30,November supply update 19,Please consult structured offer and capacity records for confirmed quantities. Message reference 19.,DOC-MSG020
+MSG021,S11,C23,2026-11-02T07:30:00+05:30,November supply update 20,Please consult structured offer and capacity records for confirmed quantities. Message reference 20.,DOC-MSG021
+MSG022,S12,C24,2026-11-02T07:30:00+05:30,November supply update 21,Please consult structured offer and capacity records for confirmed quantities. Message reference 21.,DOC-MSG022
+MSG023,S13,C25,2026-11-02T07:30:00+05:30,November supply update 22,Please consult structured offer and capacity records for confirmed quantities. Message reference 22.,DOC-MSG023
+MSG024,S14,C26,2026-11-02T07:30:00+05:30,November supply update 23,Please consult structured offer and capacity records for confirmed quantities. Message reference 23.,DOC-MSG024

@@ -1,0 +1,15 @@
+fastapi<1,>=0.115
+uvicorn[standard]<1,>=0.30
+pydantic<3,>=2.8
+pydantic-settings<3,>=2.4
+httpx<1,>=0.27
+python-dotenv<2,>=1.0
+langgraph<1,>=0.2
+supabase<3,>=2.7
+pinecone<7,>=5
+reportlab<5,>=4.2
+pytest<9,>=8
+
+[dev]
+ruff<1,>=0.6
+mypy<2,>=1.11

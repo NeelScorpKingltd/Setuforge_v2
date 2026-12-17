@@ -1,0 +1,10 @@
+key,value
+snapshot,2026-11-02T09:00:00+05:30
+timezone,Asia/Kolkata
+planning_window_start,2026-11-02
+planning_window_end,2026-11-30
+seed,42
+dataset_version,1.0
+currency,INR
+synthetic,true
+scope,single procurement window; capacity in interchangeable component pieces; no factory-line capacity model

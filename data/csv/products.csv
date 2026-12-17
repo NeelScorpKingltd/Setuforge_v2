@@ -1,0 +1,13 @@
+product_id,name,plant_id,unit_revenue_inr,contribution_margin_rate
+P01,Industrial Gateway,PL01,20000.0,0.255
+P02,Smart Controller,PL01,22000.0,0.26
+P03,Automation Module 03,PL03,24000.0,0.265
+P04,Automation Module 04,PL02,26000.0,0.27
+P05,Automation Module 05,PL03,28000.0,0.275
+P06,Automation Module 06,PL02,30000.0,0.28
+P07,Automation Module 07,PL03,32000.0,0.285
+P08,Automation Module 08,PL02,34000.0,0.29
+P09,Automation Module 09,PL03,36000.0,0.295
+P10,Automation Module 10,PL02,38000.0,0.3
+P11,Automation Module 11,PL03,40000.0,0.305
+P12,Automation Module 12,PL02,42000.0,0.31

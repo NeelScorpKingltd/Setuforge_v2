@@ -1,0 +1,37 @@
+{
+  "version": "1.0",
+  "seed": 42,
+  "snapshot": "2026-11-02T09:00:00+05:30",
+  "tables": {
+    "bom": 60,
+    "components": 30,
+    "contact_endpoints": 24,
+    "countries": 5,
+    "customers": 24,
+    "disruptions": 1,
+    "documents": 27,
+    "fx_rates": 1,
+    "historical_purchase_orders": 1200,
+    "historical_receipts": 1200,
+    "inbound_shipments": 30,
+    "inventory": 90,
+    "metadata": 9,
+    "operational_events": 48,
+    "plants": 3,
+    "products": 12,
+    "qualifications": 62,
+    "sales_order_lines": 120,
+    "sales_orders": 120,
+    "supplier_capacity": 18,
+    "supplier_messages": 24,
+    "supplier_offers": 62,
+    "suppliers": 18,
+    "tariff_policies": 2
+  },
+  "views": [
+    "v_open_component_demand",
+    "v_available_inventory"
+  ],
+  "total_table_rows": 3190,
+  "all_records_synthetic": true
+}

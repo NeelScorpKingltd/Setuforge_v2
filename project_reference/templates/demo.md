@@ -1,0 +1,11 @@
+# Demo and reproducibility record
+- Team / code revision:
+- Setup command and tested environment:
+- Local / fixture / live components:
+- Snapshot and scenario IDs:
+- Demonstration steps and expected results:
+- Live integration receipt locations (redacted):
+- Actual model interaction trace ID:
+- Changed-input demonstration:
+- Failure/recovery demonstration:
+- Known limitations / incomplete cases:

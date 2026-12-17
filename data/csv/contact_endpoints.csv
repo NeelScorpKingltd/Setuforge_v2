@@ -1,0 +1,25 @@
+contact_id,owner_type,owner_id,label,endpoint,synthetic
+CT-S01,SUPPLIER,S01,Synthetic supplier contact,supplier01@setuforge.example.test,1
+CT-S02,SUPPLIER,S02,Synthetic supplier contact,supplier02@setuforge.example.test,1
+CT-S03,SUPPLIER,S03,Synthetic supplier contact,supplier03@setuforge.example.test,1
+CT-S04,SUPPLIER,S04,Synthetic supplier contact,supplier04@setuforge.example.test,1
+CT-S05,SUPPLIER,S05,Synthetic supplier contact,supplier05@setuforge.example.test,1
+CT-S06,SUPPLIER,S06,Synthetic supplier contact,supplier06@setuforge.example.test,1
+CT-S07,SUPPLIER,S07,Synthetic supplier contact,supplier07@setuforge.example.test,1
+CT-S08,SUPPLIER,S08,Synthetic supplier contact,supplier08@setuforge.example.test,1
+CT-S09,SUPPLIER,S09,Synthetic supplier contact,supplier09@setuforge.example.test,1
+CT-S10,SUPPLIER,S10,Synthetic supplier contact,supplier10@setuforge.example.test,1
+CT-S11,SUPPLIER,S11,Synthetic supplier contact,supplier11@setuforge.example.test,1
+CT-S12,SUPPLIER,S12,Synthetic supplier contact,supplier12@setuforge.example.test,1
+CT-S13,SUPPLIER,S13,Synthetic supplier contact,supplier13@setuforge.example.test,1
+CT-S14,SUPPLIER,S14,Synthetic supplier contact,supplier14@setuforge.example.test,1
+CT-S15,SUPPLIER,S15,Synthetic supplier contact,supplier15@setuforge.example.test,1
+CT-S16,SUPPLIER,S16,Synthetic supplier contact,supplier16@setuforge.example.test,1
+CT-S17,SUPPLIER,S17,Synthetic supplier contact,supplier17@setuforge.example.test,1
+CT-S18,SUPPLIER,S18,Synthetic supplier contact,supplier18@setuforge.example.test,1
+CT-OPS01,OPERATIONS,OPS01,Synthetic internal contact,ops01@setuforge.example.test,1
+CT-OPS02,OPERATIONS,OPS02,Synthetic internal contact,ops02@setuforge.example.test,1
+CT-OPS03,OPERATIONS,OPS03,Synthetic internal contact,ops03@setuforge.example.test,1
+CT-OPS04,OPERATIONS,OPS04,Synthetic internal contact,ops04@setuforge.example.test,1
+CT-OPS05,OPERATIONS,OPS05,Synthetic internal contact,ops05@setuforge.example.test,1
+CT-OPS06,OPERATIONS,OPS06,Synthetic internal contact,ops06@setuforge.example.test,1

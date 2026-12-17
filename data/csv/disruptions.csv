@@ -1,0 +1,2 @@
+event_id,event_type,announced_at,effective_from,policy_id,title,source_doc_id
+EVT001,TARIFF,2026-11-02T08:30:00+05:30,2026-11-15,POL-NEW,SIMULATED 20% tariff on CN-origin HS 8542 imports,DOC-POLICY

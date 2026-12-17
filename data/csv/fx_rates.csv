@@ -1,0 +1,2 @@
+rate_id,from_currency,to_currency,rate,valid_on,source_doc_id
+FX-INR,INR,INR,1.0,2026-11-02,DOC-RULES
