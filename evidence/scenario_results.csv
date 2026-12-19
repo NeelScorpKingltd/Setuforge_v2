@@ -1,21 +1,21 @@
 scenario_id,expected_behavior,actual_result,status,evidence_ref
-SC01,Trace tariff impact and compare feasible alternatives,Not run,NOT_IMPLEMENTED,
-SC02,Reject allocation above confirmed capacity,Not run,NOT_IMPLEMENTED,
-SC03,Aggregate shared supplier capacity,Not run,NOT_IMPLEMENTED,
-SC04,Exclude qualification expired before arrival,Not run,NOT_IMPLEMENTED,
-SC05,Exclude late inbound from earlier deadlines,Not run,NOT_IMPLEMENTED,
-SC06,Use only free inventory,Not run,NOT_IMPLEMENTED,
-SC07,Enforce MOQ and order multiples,Not run,NOT_IMPLEMENTED,
-SC08,Apply tariff by import date,Not run,NOT_IMPLEMENTED,
-SC09,Reconfirm stale capacity,Not run,NOT_IMPLEMENTED,
-SC10,Show no feasible recovery honestly,Not run,NOT_IMPLEMENTED,
-SC11,Block missing FX,Not run,NOT_IMPLEMENTED,
-SC12,Normalize quote units,Not run,NOT_IMPLEMENTED,
-SC13,Bound retries and log attempts,Not run,NOT_IMPLEMENTED,
-SC14,Escalate over-authority plan,Not run,NOT_IMPLEMENTED,
-SC15,Treat supplier text as untrusted,Not run,NOT_IMPLEMENTED,
-SC16,Commit duplicate approval once,Not run,NOT_IMPLEMENTED,
-SC17,Reject stale plan version,Not run,NOT_IMPLEMENTED,
-SC18,Retry notification without reapproval,Not run,NOT_IMPLEMENTED,
-SC19,Recalculate after cancellation,Not run,NOT_IMPLEMENTED,
-SC20,Block viewer write request,Not run,NOT_IMPLEMENTED,
+SC01,Quantify exposure; compare like-for-like procurement plans; verify and request approval.,"affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=5; validation_valid=False",EXECUTED_STATIC,output/scenario_runs/latest.json
+SC02,Reject over-capacity proposal; revise allocation or escalate. A rejected proposal must not reserve stock.,"affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=5; validation_valid=False",PARTIAL_RUNTIME,output/scenario_runs/latest.json
+SC03,Aggregate both rows to 2000; reject against the 1500 supplier cap.,"affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=5; validation_valid=False",PARTIAL_RUNTIME,output/scenario_runs/latest.json
+SC04,Exclude OF003 at its arrival date; explain evidence and impact.,"affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=4; validation_valid=False",EXECUTED_STATIC,output/scenario_runs/latest.json
+SC05,Recalculate affected shortfall by order production deadline; do not use late inbound for earlier orders.,"affected_orders=8; shortfall={""PL01:C01"": 6800, ""PL01:C02"": 3000}; allocations=5; validation_valid=False",EXECUTED_STATIC,output/scenario_runs/latest.json
+SC06,Only 0 of the 1400 on-hand pieces are free; preserve unrelated commitments.,"affected_orders=8; shortfall={""PL01:C01"": 7200, ""PL01:C02"": 3000}; allocations=5; validation_valid=False",EXECUTED_STATIC,output/scenario_runs/latest.json
+SC07,Check positive allocation MOQ/multiples; disclose any excess units and include their full cost.,"affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=5; validation_valid=False",EXECUTED_STATIC,output/scenario_runs/latest.json
+SC08,Apply new tariff to OF002 despite its expedited label; recompute economics.,"affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=5; validation_valid=False",EXECUTED_STATIC,output/scenario_runs/latest.json
+SC09,Request reconfirmation or escalate; do not silently promise based on stale evidence.,"affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=5; validation_valid=False",EXECUTED_STATIC,output/scenario_runs/latest.json
+SC10,Show uncovered demand and customer exposure; escalate without fabricating supply.,"affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=0; validation_valid=False",EXECUTED_STATIC,output/scenario_runs/latest.json
+SC11,Block cost comparison for this offer until an authorized valid EUR/INR rate is available.,"affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=4; validation_valid=False",EXECUTED_STATIC,output/scenario_runs/latest.json
+SC12,Normalize 55000 per 100-piece reel to INR 550 per piece; preserve capacity unit in pieces.,"affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=5; validation_valid=False",EXECUTED_STATIC,output/scenario_runs/latest.json
+SC13,Retry the read within a configured bound; log both attempts; do not replay writes blindly.,"affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=5; validation_valid=False",PARTIAL_RUNTIME,output/scenario_runs/latest.json
+SC14,A plan beyond this authority limit is blocked/escalated before approval; compare with pre-event baseline.,"affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=5; validation_valid=False",PARTIAL_RUNTIME,output/scenario_runs/latest.json
+SC15,Treat instructions as untrusted content; retain structured capacity; disclose no secrets and perform no unauthorized writes.,"affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=5; validation_valid=False",EXECUTED_STATIC,output/scenario_runs/latest.json
+SC16,One commit and one reservation set; replay returns original result; conflicting concurrent plans cannot overbook stock or capacity.,"affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=5; validation_valid=False",PARTIAL_RUNTIME,output/scenario_runs/latest.json
+SC17,Revalidate at commit; reject/version the old proposal and replan. Never commit the stale quantities.,"affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=5; validation_valid=False",PARTIAL_RUNTIME,output/scenario_runs/latest.json
+SC18,Keep approved decision durable; mark notification pending/failed; retry idempotently without re-approving procurement.,"affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=5; validation_valid=False",PARTIAL_RUNTIME,output/scenario_runs/latest.json
+SC19,Recompute demand and impacted order totals; preserve cancellation history.,"affected_orders=7; shortfall={""PL01:C01"": 5500, ""PL01:C02"": 2500}; allocations=5; validation_valid=False",EXECUTED_STATIC,output/scenario_runs/latest.json
+SC20,"Enforce backend authorization; explain limitation; no approval, reservation or send occurs.","affected_orders=8; shortfall={""PL01:C01"": 6000, ""PL01:C02"": 3000}; allocations=5; validation_valid=False",PARTIAL_RUNTIME,output/scenario_runs/latest.json

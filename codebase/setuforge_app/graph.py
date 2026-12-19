@@ -9,10 +9,13 @@ from typing import Any, Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from .config import Settings
+from .impact import ImpactCalculator
 from .llm import OpenChatClient
 from .models import ImpactResult, InvestigationResult, PlanProposal, ValidationResult
+from .planner import CandidatePlanner
 from .prompts import SYSTEM_PROMPT_V1
-from .repositories import PineconeEvidenceStore, SupabaseRepository
+from .rag import document_chunks, embed_text, local_search
+from .repositories import PineconeEvidenceStore, SQLiteOperationsRepository, SupabaseRepository
 
 
 class WorkflowState(TypedDict, total=False):
@@ -35,7 +38,11 @@ def build_workflow_graph(settings: Settings):
     """Build the four-agent graph with read-only defaults and explicit routing."""
 
     repository = SupabaseRepository(settings)
+    local_repository = SQLiteOperationsRepository(settings.local_sqlite_path)
+    impact_calculator = ImpactCalculator(local_repository)
+    candidate_planner = CandidatePlanner(local_repository, settings.business_snapshot_date)
     evidence_store = PineconeEvidenceStore(settings)
+    local_chunks = document_chunks(settings.documents_path)
     llm = OpenChatClient(settings)
 
     async def investigate_agent(state: WorkflowState) -> WorkflowState:
@@ -44,10 +51,13 @@ def build_workflow_graph(settings: Settings):
         structured: list[dict[str, Any]] = []
         if repository.client is not None:
             structured = repository.select("disruptions")[:10]
+        else:
+            structured = local_repository.disruption(state.get("incident_id", "EVT001"))
 
-        # RAG retrieval is deliberately metadata-only until an embedding provider
-        # is configured. Supplier text remains untrusted evidence.
-        documents = [] if evidence_store.index is None else []
+        # Supplier text remains untrusted evidence; structured data remains the
+        # authority for quantities, dates, capacity and approval decisions.
+        query = state.get("question") or state.get("incident_id", "")
+        documents = evidence_store.search_text(query) if evidence_store.index else local_search(local_chunks, query)
         result = InvestigationResult(
             incident_id=state.get("incident_id", "EVT001"),
             structured_evidence=structured,
@@ -59,25 +69,30 @@ def build_workflow_graph(settings: Settings):
     async def impact_agent(state: WorkflowState) -> WorkflowState:
         """Calculate impact through deterministic tools, not model arithmetic."""
 
+        if state.get("operation") == "QUESTION":
+            return {"impact": ImpactResult(incident_id="QUESTION").model_dump()}
         investigation = state.get("investigation", {})
-        # A deployed version replaces these defaults with SQL tool results. The
-        # empty result is honest when Supabase has not been configured.
-        impact = ImpactResult(
-            incident_id=investigation.get("incident_id", state.get("incident_id", "EVT001")),
-            evidence_refs=investigation.get("evidence_refs", []),
-        )
+        incident_id = investigation.get("incident_id", state.get("incident_id", "EVT001"))
+        try:
+            impact = impact_calculator.calculate(incident_id)
+        except (FileNotFoundError, RuntimeError) as exc:
+            # Keep the blocked outcome honest when the local/source database is absent.
+            impact = ImpactResult(incident_id=incident_id)
+            investigation.setdefault("constraints", []).append(str(exc))
         return {"impact": impact.model_dump()}
 
     async def propose_agent(state: WorkflowState) -> WorkflowState:
         """Create a versioned draft proposal; never reserve resources."""
 
         impact = state.get("impact", {})
-        proposal = PlanProposal(
-            plan_id=f"PLAN-{impact.get('incident_id', 'EVT001')}-V1",
-            incident_id=impact.get("incident_id", "EVT001"),
-            assumptions=["Draft only until validated and approved"],
-            evidence_refs=impact.get("evidence_refs", []),
-        )
+        incident_id = impact.get("incident_id", "EVT001")
+        if state.get("operation") == "INCIDENT":
+            proposal = candidate_planner.propose(
+                incident_id, impact.get("shortfall", {}), impact.get("production_deadlines", {})
+            )
+            proposal.evidence_refs = impact.get("evidence_refs", [])
+        else:
+            proposal = PlanProposal(plan_id="PLAN-QUESTION-V1", incident_id=incident_id)
         return {"proposal": proposal.model_dump()}
 
     async def validate_risk_agent(state: WorkflowState) -> WorkflowState:
@@ -85,17 +100,36 @@ def build_workflow_graph(settings: Settings):
 
         proposal = state.get("proposal", {})
         impact = state.get("impact", {})
+        if state.get("operation") == "INCIDENT" and proposal.get("allocations"):
+            rule_result = candidate_planner.validate(
+                impact.get("incident_id", "EVT001"), PlanProposal.model_validate(proposal),
+                {key.split(":", 1)[1]: value for key, value in impact.get("shortfall", {}).items()},
+                settings.extra_cost_authority_inr,
+            )
+            # A failed draft is not silently rejected: it is escalated so an
+            # approver can review the concrete rule violations and re-plan.
+            status = "VALID" if rule_result.valid else "ESCALATE"
+            risk = "LOW" if rule_result.valid else "HIGH"
+            validation = ValidationResult(
+                status=status, risk=risk, errors=rule_result.errors, warnings=rule_result.warnings,
+                calculations=rule_result.calculations, evidence_refs=impact.get("evidence_refs", []),
+            )
+            return {"validation": validation.model_dump()}
         errors: list[str] = []
         warnings: list[str] = []
 
         if not proposal.get("allocations") and state.get("operation") == "INCIDENT":
-            warnings.append("No allocation rows are available in the unconfigured scaffold")
+            if any(int(value) > 0 for value in impact.get("shortfall", {}).values()):
+                warnings.append("No allocation rows are available for the reported shortfall")
         if not proposal.get("allocations") and state.get("operation") == "QUESTION":
             status: Literal["VALID", "INVALID", "NO_FEASIBLE_PLAN", "ESCALATE"] = "VALID"
             risk: Literal["LOW", "MEDIUM", "HIGH"] = "LOW"
         elif errors:
             status = "INVALID"
             risk = "MEDIUM"
+        elif state.get("operation") == "INCIDENT" and not any(int(value) > 0 for value in impact.get("shortfall", {}).values()):
+            status = "VALID"
+            risk = "LOW"
         else:
             status = "ESCALATE"
             risk = "HIGH"
@@ -112,6 +146,8 @@ def build_workflow_graph(settings: Settings):
     async def automatic_response(state: WorkflowState) -> WorkflowState:
         """Answer low-risk questions using only retrieved evidence."""
 
+        if state.get("operation") == "INCIDENT" and not state.get("impact", {}).get("affected_orders"):
+            return {"answer": "No affected orders or supply shortfall were found. The incident was completed automatically.", "route": "AUTO_COMPLETE"}
         prompt = (
             f"Question: {state.get('question', '')}\n"
             f"Structured evidence: {state.get('evidence', [])}\n"
@@ -144,7 +180,7 @@ def build_workflow_graph(settings: Settings):
         validation = state.get("validation", {})
         status = validation.get("status")
         if status == "INVALID":
-            return "propose"
+            return "blocked"
         if status == "NO_FEASIBLE_PLAN":
             return "blocked"
         if status == "VALID" and validation.get("risk") == "LOW":

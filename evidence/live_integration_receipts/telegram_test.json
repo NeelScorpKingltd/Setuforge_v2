@@ -1,0 +1,12 @@
+{
+  "provider": "Telegram Bot API",
+  "operation": "sendMessage",
+  "observed_at_utc": "2026-12-18T13:55:54.700401+00:00",
+  "destination_alias": "configured_telegram_chat",
+  "token_redacted": true,
+  "http_status": 200,
+  "provider_ok": true,
+  "provider_message_id": 5,
+  "outcome": "ACCEPTED",
+  "error": null
+}

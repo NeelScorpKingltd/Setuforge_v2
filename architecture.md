@@ -55,10 +55,12 @@ select arbitrary tools or change the workflow topology.
 
 ## 5. Security and authorization
 
-The scaffold keeps provider keys server-side and exposes only a read-only
-assistant endpoint. The production increment must add verified Supabase Auth
-identity, role-based backend checks and RLS policies for analyst, approver and
-viewer roles.
+Provider keys remain server-side. Supabase Auth verifies bearer tokens and
+backend dependencies derive ADMIN, ANALYST, APPROVER and VIEWER roles from
+server-side metadata. ADMIN may cross protected role boundaries, while business
+validation still applies. Approval is protected by an APPROVER dependency; the assistant and
+workflow remain read-only until the approval endpoint is called. Supabase RLS
+policies should still be enabled and reviewed for the deployed project.
 
 ## 6. RAG and evidence boundary
 
@@ -82,20 +84,21 @@ duplicate approvals and duplicate sends.
 
 ## 8. Observability and cost
 
-The runtime migration includes `assistant_usage`. The completed implementation
-should add agent/node traces, tool inputs and outputs, model token counts,
-latency, retries, provider request IDs, notification status and scenario
-outcomes. Dashboard queries should read from a reporting layer or star schema,
-never directly mutate operational state.
+The runtime migration includes `assistant_usage`, plans, validations,
+approvals, reservations and notifications. Scenario output, redacted Telegram
+receipts and retry traces are stored under `evidence/`. OpenChat token and cost
+receipts remain pending. Dashboard queries should read from a reporting layer
+or star schema, never directly mutate operational state.
 
 ## 9. Deployment
 
 Install with `pip install -e .`, configure `.env`, run the Supabase migration,
 then start with `uvicorn setuforge_app.api:app --app-dir codebase`.
 
-## 10. Known scaffold limitations
+## 10. Known limitations
 
-This is intentionally a simple first increment. It does not yet implement
-transactional approval endpoints, full scenario execution, embeddings ingestion,
-live notification delivery, or complete Supabase Auth middleware. Those are
-explicit next steps rather than hidden claims.
+The scenario runner executes all static overrides but marks runtime fault,
+concurrency and post-proposal mutation cases as `PARTIAL_RUNTIME`. Supabase
+must be migrated before live persistence is available. OpenChat has not yet
+produced a successful measured usage receipt. Telegram provider acceptance is
+recorded, but acceptance is not claimed to mean recipient read/delivery.

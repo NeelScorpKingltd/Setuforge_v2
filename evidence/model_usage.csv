@@ -1,2 +1,2 @@
 request_id,model,mode,input_tokens,output_tokens,latency_ms,estimated_cost_inr,status
-scaffold,openchat,not_configured,,,,NOT_RUN
+openchat-evidence-20261218,configured-model,not_verified,,,,UNKNOWN,NO_SUCCESSFUL_CALL

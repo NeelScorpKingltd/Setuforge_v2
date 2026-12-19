@@ -1,6 +1,10 @@
 """External data adapters for Supabase Postgres and Pinecone evidence search."""
 
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from .config import Settings
 
@@ -23,6 +27,218 @@ class SupabaseRepository:
             raise RuntimeError("Supabase is not configured")
         response = self.client.table(table).select(columns).execute()
         return response.data or []
+
+    def count(self, table: str, filters: dict[str, Any] | None = None) -> int:
+        """Return a server-side row count for dashboard metrics."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        query = self.client.table(table).select("*", count="exact", head=True)
+        for column, value in (filters or {}).items():
+            query = query.eq(column, value)
+        response = query.execute()
+        return int(response.count or 0)
+
+    def select_where(self, table: str, columns: str, filters: dict[str, Any] | None = None, limit: int = 25) -> list[dict[str, Any]]:
+        """Read bounded rows for authenticated operational screens."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        query = self.client.table(table).select(columns)
+        for column, value in (filters or {}).items():
+            query = query.eq(column, value)
+        return query.limit(limit).execute().data or []
+
+    def create_conversation(self, user_id: str, title: str) -> dict[str, Any]:
+        """Create an owned assistant conversation."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        response = self.client.table("assistant_conversations").insert({"user_id": user_id, "title": title}).execute()
+        return (response.data or [{}])[0]
+
+    def add_message(self, conversation_id: str, user_id: str, role: str, content: str, evidence: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        """Persist one assistant conversation message."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        response = self.client.table("assistant_messages").insert({"conversation_id": conversation_id, "user_id": user_id, "role": role, "content": content, "evidence": evidence or []}).execute()
+        return (response.data or [{}])[0]
+
+    def conversations(self, user_id: str) -> list[dict[str, Any]]:
+        """List conversations belonging to one authenticated user."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        return self.client.table("assistant_conversations").select("*").eq("user_id", user_id).order("updated_at", desc=True).execute().data or []
+
+    def messages(self, conversation_id: str, user_id: str) -> list[dict[str, Any]]:
+        """Read messages only for the conversation owner."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        return self.client.table("assistant_messages").select("*").eq("conversation_id", conversation_id).eq("user_id", user_id).order("created_at").execute().data or []
+
+    def approve_plan(self, plan_id: str, request: dict[str, Any], actor_id: str) -> dict[str, Any]:
+        """Record an approval through the database transaction boundary."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        response = self.client.rpc("approve_plan", {
+            "p_plan_id": plan_id, "p_plan_version": request["plan_version"],
+            "p_actor_id": actor_id, "p_decision": request["decision"],
+            "p_idempotency_key": request["idempotency_key"],
+        }).execute()
+        return response.data or {"plan_id": plan_id, "decision": request["decision"]}
+
+    def persist_plan(self, incident_id: str, event_id: str, snapshot_date: str, plan: dict[str, Any], validation: dict[str, Any], actor_id: str) -> dict[str, Any]:
+        """Persist a proposal and validation through the database transaction."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        response = self.client.rpc("persist_plan", {
+            "p_incident_id": incident_id, "p_event_id": event_id,
+            "p_snapshot_date": snapshot_date, "p_plan": plan,
+            "p_validation": validation, "p_actor_id": actor_id,
+        }).execute()
+        return response.data or {"incident_id": incident_id, "plan_id": plan.get("plan_id")}
+
+    def enqueue_notifications(self, requests: list[dict[str, Any]]) -> int:
+        """Insert idempotent notification outbox rows after approval."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        if not requests:
+            return 0
+        response = self.client.table("notifications").upsert(requests, on_conflict="idempotency_key", ignore_duplicates=True).execute()
+        return len(response.data or [])
+
+
+class SQLiteOperationsRepository:
+    """Read-only adapter for the supplied reproducible SQLite snapshot."""
+
+    def __init__(self, database_path: str) -> None:
+        self.database_path = Path(database_path)
+
+    def _connect(self) -> sqlite3.Connection:
+        """Open a short-lived read-only connection for one calculation."""
+
+        if not self.database_path.exists():
+            raise FileNotFoundError(f"SQLite snapshot not found: {self.database_path}")
+        # Escape characters such as ``#`` in Windows temporary paths before
+        # passing the filename through SQLite's URI parser.
+        encoded_path = quote(str(self.database_path.resolve()), safe="/:\\")
+        connection = sqlite3.connect(f"file:{encoded_path}?mode=ro", uri=True)
+        connection.row_factory = sqlite3.Row
+        return connection
+
+    def rows(self, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
+        """Return query rows as ordinary dictionaries."""
+
+        connection = self._connect()
+        try:
+            return [dict(row) for row in connection.execute(sql, params).fetchall()]
+        finally:
+            connection.close()
+
+    def affected_components(self, event_id: str) -> list[str]:
+        """Return components covered by the event's tariff policy."""
+
+        rows = self.rows(
+            """select distinct c.component_id
+               from disruptions d
+               join tariff_policies p on p.policy_id=d.policy_id
+               join components c on c.hs_code=p.hs_code
+               where d.event_id=?""",
+            (event_id,),
+        )
+        return [row["component_id"] for row in rows]
+
+    def disruption(self, event_id: str) -> list[dict[str, Any]]:
+        """Return the event record and its policy evidence."""
+
+        return self.rows("select * from disruptions where event_id=?", (event_id,))
+
+    def open_order_requirements(self, component_ids: list[str]) -> list[dict[str, Any]]:
+        """Expand open orders through the BOM into order/component requirements."""
+
+        if not component_ids:
+            return []
+        placeholders = ",".join("?" for _ in component_ids)
+        return self.rows(
+            f"""select o.order_id,o.plant_id,o.due_date,pl.production_days,
+                       l.product_id,l.quantity,b.component_id,
+                       l.quantity*b.pieces_per_product as required_pieces
+                from sales_orders o
+                join sales_order_lines l using(order_id)
+                join products p using(product_id)
+                join plants pl using(plant_id)
+                join bom b using(product_id)
+                where o.status='OPEN' and b.component_id in ({placeholders})
+                order by o.due_date,o.order_id""",
+            tuple(component_ids),
+        )
+
+    def inventory(self, component_ids: list[str]) -> list[dict[str, Any]]:
+        """Return usable stock by plant and component."""
+
+        if not component_ids:
+            return []
+        placeholders = ",".join("?" for _ in component_ids)
+        return self.rows(
+            f"""select plant_id,component_id,
+                       on_hand_pieces-reserved_elsewhere_pieces-quarantine_pieces as available_pieces
+                from inventory where component_id in ({placeholders})""",
+            tuple(component_ids),
+        )
+
+    def confirmed_inbound(self, component_ids: list[str]) -> list[dict[str, Any]]:
+        """Return confirmed inbound supply ordered by arrival date."""
+
+        if not component_ids:
+            return []
+        placeholders = ",".join("?" for _ in component_ids)
+        return self.rows(
+            f"""select plant_id,component_id,quantity_pieces,expected_arrival_date,inbound_id
+                from inbound_shipments
+                where status='CONFIRMED' and component_id in ({placeholders})
+                order by expected_arrival_date,inbound_id""",
+            tuple(component_ids),
+        )
+
+    def candidate_offers(self, event_id: str, component_ids: list[str]) -> list[dict[str, Any]]:
+        """Return current offers with qualification, capacity, FX and tariff context."""
+
+        if not component_ids:
+            return []
+        placeholders = ",".join("?" for _ in component_ids)
+        return self.rows(
+            f"""select o.*,s.active as supplier_active,
+                       coalesce(sum(sc.spare_pieces),0) as supplier_capacity_pieces,
+                       case when q.status='APPROVED'
+                              and q.valid_from <= o.expected_arrival_date
+                              and (q.valid_until is null or q.valid_until >= o.expected_arrival_date)
+                            then 1 else 0 end as qualification_valid,
+                       coalesce(f.rate, case when o.currency='INR' then 1.0 end) as fx_rate,
+                       coalesce(tp.rate,0) as tariff_rate
+                from supplier_offers o
+                join suppliers s on s.supplier_id=o.supplier_id
+                left join supplier_capacity sc on sc.supplier_id=o.supplier_id
+                    and sc.window_start <= o.expected_arrival_date
+                    and sc.window_end >= o.expected_arrival_date
+                left join qualifications q on q.supplier_id=o.supplier_id
+                    and q.component_id=o.component_id and q.plant_id=o.plant_id
+                left join fx_rates f on f.from_currency=o.currency and f.to_currency='INR'
+                    and f.valid_on=(select max(valid_on) from fx_rates where from_currency=o.currency and to_currency='INR')
+                left join disruptions d on d.event_id=?
+                left join tariff_policies tp on tp.policy_id=d.policy_id
+                    and tp.hs_code=(select hs_code from components where component_id=o.component_id)
+                    and tp.origin_country=(select country_code from suppliers where supplier_id=o.supplier_id)
+                where o.component_id in ({placeholders})
+                group by o.offer_id
+                order by o.component_id,o.expected_arrival_date,o.price_per_quote_unit""",
+            (event_id, *component_ids),
+        )
 
     def count(self, table: str, filters: dict[str, Any] | None = None) -> int:
         """Return a server-side row count without downloading the table."""
@@ -84,17 +300,90 @@ class SupabaseRepository:
         response = self.client.table("assistant_messages").select("*").eq("conversation_id", conversation_id).eq("user_id", user_id).order("created_at").execute()
         return response.data or []
 
+    def approve_plan(self, plan_id: str, request: dict[str, Any], actor_id: str) -> dict[str, Any]:
+        """Record a decision through the database transaction/RPC boundary."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        response = self.client.rpc("approve_plan", {
+            "p_plan_id": plan_id, "p_plan_version": request["plan_version"],
+            "p_actor_id": actor_id, "p_decision": request["decision"],
+            "p_idempotency_key": request["idempotency_key"],
+        }).execute()
+        return response.data or {"plan_id": plan_id, "decision": request["decision"]}
+
+    def persist_plan(self, incident_id: str, event_id: str, snapshot_date: str, plan: dict[str, Any], validation: dict[str, Any], actor_id: str) -> dict[str, Any]:
+        """Persist one proposal and its validation through a database transaction."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        response = self.client.rpc("persist_plan", {
+            "p_incident_id": incident_id, "p_event_id": event_id,
+            "p_snapshot_date": snapshot_date, "p_plan": plan,
+            "p_validation": validation, "p_actor_id": actor_id,
+        }).execute()
+        return response.data or {"incident_id": incident_id, "plan_id": plan.get("plan_id")}
+
+    def enqueue_notifications(self, requests: list[dict[str, Any]]) -> int:
+        """Insert outbox rows idempotently after an approved plan."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        if not requests:
+            return 0
+        response = self.client.table("notifications").upsert(requests, on_conflict="idempotency_key", ignore_duplicates=True).execute()
+        return len(response.data or [])
+
+    def pending_notifications(self, limit: int = 50) -> list[dict[str, Any]]:
+        """Read a bounded pending/retry batch for the worker."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        now = datetime.now(timezone.utc).isoformat()
+        response = self.client.table("notifications").select("*").in_("status", ["PENDING", "RETRY"]).lte("next_attempt_at", now).order("updated_at").limit(limit).execute()
+        return response.data or []
+
+    def mark_notification_sent(self, notification_id: int, provider_id: str) -> None:
+        """Mark delivery complete; repeated calls are harmless."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        self.client.table("notifications").update({"status": "SENT", "provider_request_id": provider_id}).eq("notification_id", notification_id).execute()
+
+    def mark_notification_retry(self, notification_id: int, error: str, attempts: int, delay_seconds: int) -> None:
+        """Persist a retryable provider failure and its next-attempt time."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        next_attempt = datetime.now(timezone.utc).timestamp() + delay_seconds
+        self.client.table("notifications").update({"status": "RETRY", "last_error": error, "attempts": attempts, "next_attempt_at": datetime.fromtimestamp(next_attempt, timezone.utc).isoformat()}).eq("notification_id", notification_id).execute()
+
+    def mark_notification_failed(self, notification_id: int, error: str, attempts: int) -> None:
+        """Persist terminal failure for operator review."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        self.client.table("notifications").update({"status": "FAILED", "last_error": error, "attempts": attempts}).eq("notification_id", notification_id).execute()
+
 
 class PineconeEvidenceStore:
     """Retriever boundary for document snippets used by the assistant."""
 
     def __init__(self, settings: Settings) -> None:
         self.index = None
+        self.dimension = settings.pinecone_dimension
         self.namespace = settings.pinecone_namespace
         if settings.pinecone_api_key:
-            from pinecone import Pinecone
+            try:
+                from pinecone import Pinecone
 
-            self.index = Pinecone(api_key=settings.pinecone_api_key).Index(settings.pinecone_index_name)
+                # ``index()`` exposes the 2026 Documents API; ``Index()`` exposes
+                # the legacy vectors/records APIs and is rejected by document indexes.
+                self.index = Pinecone(api_key=settings.pinecone_api_key).index(settings.pinecone_index_name)
+            except Exception:
+                # Provider/DNS failures must not prevent local startup; retrieval
+                # falls back to the copied document corpus.
+                self.index = None
 
     def search(self, vector: list[float], top_k: int = 5) -> list[dict[str, Any]]:
         """Return metadata for the most relevant indexed evidence snippets."""
@@ -103,4 +392,37 @@ class PineconeEvidenceStore:
             return []
         result = self.index.query(vector=vector, top_k=top_k, include_metadata=True, namespace=self.namespace)
         return [match.to_dict() for match in result.matches]
+
+    def search_text(self, query: str, top_k: int = 5) -> list[dict[str, Any]]:
+        """Search a Pinecone document-schema index using its integrated text field."""
+
+        if self.index is None:
+            return []
+        result = self.index.documents.search(
+            namespace=self.namespace, score_by=[{"type": "text", "query": query, "fields": ["chunk_text"]}],
+            top_k=top_k, include_fields=["chunk_text", "source_id", "path", "offset"],
+        )
+        payload = result.to_dict() if hasattr(result, "to_dict") else result
+        hits = payload.get("matches", []) if isinstance(payload, dict) else []
+        return [
+            {"id": hit.get("_id", hit.get("id")), "score": hit.get("_score", hit.get("score", 0)),
+             "metadata": {key: value for key, value in hit.items() if key not in {"_id", "id", "_score"}}}
+            for hit in hits
+        ]
+
+    def upsert(self, vectors: list[dict[str, Any]]) -> int:
+        """Upsert prepared vectors and return the number accepted by Pinecone."""
+
+        if self.index is None:
+            return 0
+        self.index.upsert(vectors=vectors, namespace=self.namespace)
+        return len(vectors)
+
+    def upsert_documents(self, records: list[dict[str, Any]]) -> int:
+        """Upsert records into Pinecone's document-schema API."""
+
+        if self.index is None:
+            return 0
+        self.index.documents.upsert(documents=records, namespace=self.namespace)
+        return len(records)
 

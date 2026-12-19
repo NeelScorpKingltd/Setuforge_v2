@@ -17,9 +17,16 @@ class Settings(BaseSettings):
     pinecone_namespace: str = "setuforge"
     pinecone_cloud: str = "aws"
     pinecone_region: str = "us-east-1"
+    pinecone_dimension: int = 256
+    documents_path: str = "rag"
+    local_sqlite_path: str = "data/setuforge_operations.db"
     business_snapshot_date: str = "2026-11-02"
     extra_cost_authority_inr: float = 600000
     allowed_notification_recipients: str = ""
+    notification_webhook_url: str = ""
+    notification_provider: str = "telegram"
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

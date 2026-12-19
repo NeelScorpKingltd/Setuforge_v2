@@ -17,9 +17,19 @@ class AssistantResponse(BaseModel):
     """Grounded answer and its structured evidence references."""
 
     answer: str
-    evidence: list[dict[str, str]] = Field(default_factory=list)
+    # Retrieval scores are numeric and metadata is nested, so evidence is
+    # intentionally unstructured at this API boundary.
+    evidence: list[dict[str, Any]] = Field(default_factory=list)
     model_used: str
     conversation_id: str | None = None
+
+
+class ApprovalRequest(BaseModel):
+    """Authenticated approver decision for one immutable plan version."""
+
+    plan_version: int = Field(ge=1)
+    decision: Literal["APPROVE", "REJECT"]
+    idempotency_key: str = Field(min_length=8, max_length=120)
 
 
 class ConversationSummary(BaseModel):
@@ -62,6 +72,7 @@ class ImpactResult(BaseModel):
     """Deterministic demand, deadline and supply-gap output."""
 
     incident_id: str
+    affected_orders: list[str] = Field(default_factory=list)
     requirements: dict[str, int] = Field(default_factory=dict)
     production_deadlines: dict[str, str] = Field(default_factory=dict)
     available_inventory: dict[str, int] = Field(default_factory=dict)

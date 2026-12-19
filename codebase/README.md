@@ -50,14 +50,16 @@ Start the API:
 uvicorn setuforge_app.api:app --app-dir codebase --reload
 ```
 
-The API exposes `GET /health`, `POST /assistant/query` and
-`POST /workflow/run?incident_id=EVT001`. The frontend in
+The API exposes `GET /health`, `POST /assistant/query`,
+`POST /workflow/run?incident_id=EVT001`, and the approver-only
+`POST /plans/{plan_id}/approve`. The frontend in
 `codebase/frontend/index.html` is a static glass-style workspace mockup; serve
 it from the same host or a configured frontend host.
 
 ## Configuration
 
-`OPENCHAT_API_BASE_URL` must point to an OpenAI-compatible OpenChat endpoint.
+`OPENCHAT_API_BASE_URL` must point to an OpenAI-compatible endpoint. For
+OpenAI, use `https://api.openai.com/v1` and set `OPENCHAT_MODEL=gpt-4o-mini`.
 The application calls `/chat/completions` and sends the model name from
 `OPENCHAT_MODEL`. Keep all provider keys server-side.
 
@@ -65,6 +67,15 @@ Supabase is used for Postgres and authenticated application state. Pinecone is
 used for document/evidence retrieval. The LangGraph workflow contains four
 agent nodes: Investigate, Impact, Propose, and Validate/Risk. The LLM receives
 retrieved evidence and cannot call approval, reservation or notification tools.
+
+### Document ingestion and RAG
+
+Create a Pinecone index with dimension `256`, configure the Pinecone settings,
+and place new `.txt`/`.md` files in `rag/input`. Run
+`python scripts/ingest_documents.py`. Successful files are upserted in batches
+and moved to `rag/archive`; failed or unconfigured uploads remain in `rag/input`
+for retry. The Investigate Agent searches both folders locally when Pinecone is
+not configured.
 
 ## Tests
 
@@ -78,5 +89,7 @@ pytest codebase/tests
 - `setuforge_app.graph` owns LangGraph read-only orchestration.
 - `setuforge_app.llm` owns OpenChat connectivity.
 - `setuforge_app.repositories` owns Supabase/Pinecone adapters.
-- Approval, reservation and notification writes belong in the next implementation
-  increment and must be transactional and idempotent.
+- Approval and reservation writes use Supabase transaction functions with
+  version/idempotency guards. Approved plans enqueue allowlisted notification
+  rows; `scripts/notification_worker.py` retries delivery with bounded backoff.
+- Apply `codebase/migrations/001_runtime.sql` before using live persistence.

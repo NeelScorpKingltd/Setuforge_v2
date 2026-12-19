@@ -1,1 +1,3 @@
-{"trace_id":"scaffold","event":"repository_created","status":"informational","note":"Replace with redacted runtime traces."}
+{"trace_id":"scenario-run-20261218","event":"scenario_batch","status":"completed","scenario_count":20,"executed_static":12,"partial_runtime":8,"source":"output/scenario_runs/latest.json"}
+{"trace_id":"telegram-receipt-20261218","event":"notification_send","provider":"Telegram Bot API","status":"ACCEPTED","provider_message_id":5,"destination_alias":"configured_telegram_chat","token_redacted":true}
+{"trace_id":"worker-test-20261218","event":"notification_retry","status":"recovered_in_test","attempts":2,"backoff_seconds":[1],"provider_request_id":"redacted-test-provider"}

@@ -19,7 +19,7 @@ brief, not the machine clock.
 | Analyst | Investigate, retrieve evidence, propose plans | Approve, reserve, send commitment |
 | Approver | Review and approve/reject within authority | Approve over authority or stale plan |
 | Viewer | Read dashboards and ask questions | Any write, approval or notification |
-| Administrator | Manage access and provider configuration | Bypass business validation |
+| Administrator | Manage access and provider configuration; operate protected role boundaries | Bypass business validation |
 
 ## 3. MVP goals
 
