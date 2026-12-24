@@ -7,6 +7,29 @@ create table if not exists incidents (
     created_at timestamptz not null default now()
 );
 
+-- Redacted workflow observability; never store prompts, tokens or credentials.
+create table if not exists workflow_runs (
+    run_id uuid primary key,
+    operation text not null,
+    incident_id text,
+    actor_id text,
+    status text not null default 'RUNNING',
+    route text,
+    started_at timestamptz not null default now(),
+    completed_at timestamptz,
+    error_code text
+);
+
+create table if not exists workflow_trace_events (
+    trace_id bigserial primary key,
+    run_id uuid not null references workflow_runs(run_id) on delete cascade,
+    step_name text not null,
+    status text not null,
+    summary jsonb not null default '{}'::jsonb,
+    created_at timestamptz not null default now()
+);
+create index if not exists ix_workflow_trace_run on workflow_trace_events(run_id, created_at);
+
 create table if not exists plans (
     plan_id text primary key,
     incident_id text not null references incidents(incident_id),
@@ -64,6 +87,23 @@ alter table notifications add column if not exists attempts integer not null def
 alter table notifications add column if not exists next_attempt_at timestamptz not null default now();
 alter table notifications add column if not exists message text not null default '';
 create index if not exists ix_notifications_retry on notifications(status, next_attempt_at);
+
+-- Admin-managed business controls. This is separate from authentication roles.
+create table if not exists business_settings (
+    setting_key text primary key,
+    numeric_value numeric not null check (numeric_value > 0),
+    updated_by text not null,
+    updated_at timestamptz not null default now()
+);
+
+create table if not exists business_setting_audit (
+    audit_id bigserial primary key,
+    setting_key text not null,
+    old_numeric_value numeric,
+    new_numeric_value numeric not null,
+    changed_by text not null,
+    changed_at timestamptz not null default now()
+);
 
 create table if not exists reservations (
     reservation_id bigserial primary key,
@@ -212,3 +252,12 @@ create table if not exists assistant_messages (
 
 create index if not exists ix_assistant_conversations_user on assistant_conversations(user_id, updated_at desc);
 create index if not exists ix_assistant_messages_conversation on assistant_messages(conversation_id, created_at);
+
+grant usage on schema public to service_role;
+grant select, insert, update, delete on all tables in schema public to service_role;
+grant usage, select, update on all sequences in schema public to service_role;
+-- Explicit grants keep newly-added runtime tables usable by the server adapter
+-- even when the migration is applied to a project with older default grants.
+grant select, insert, update, delete on table public.business_settings to service_role;
+grant select, insert on table public.business_setting_audit to service_role;
+grant usage, select on sequence public.business_setting_audit_audit_id_seq to service_role;

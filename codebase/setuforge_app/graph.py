@@ -15,7 +15,7 @@ from .models import ImpactResult, InvestigationResult, PlanProposal, ValidationR
 from .planner import CandidatePlanner
 from .prompts import SYSTEM_PROMPT_V1
 from .rag import document_chunks, embed_text, local_search
-from .repositories import PineconeEvidenceStore, SQLiteOperationsRepository, SupabaseRepository
+from .repositories import PineconeEvidenceStore, SupabaseOperationsRepository, SupabaseRepository
 
 
 class WorkflowState(TypedDict, total=False):
@@ -32,34 +32,55 @@ class WorkflowState(TypedDict, total=False):
     route: str
     answer: str
     evidence: list[dict[str, Any]]
+    alternatives: list[dict[str, Any]]
+    plan_recommendation: str
 
 
 def build_workflow_graph(settings: Settings):
     """Build the four-agent graph with read-only defaults and explicit routing."""
 
     repository = SupabaseRepository(settings)
-    local_repository = SQLiteOperationsRepository(settings.local_sqlite_path)
-    impact_calculator = ImpactCalculator(local_repository)
-    candidate_planner = CandidatePlanner(local_repository, settings.business_snapshot_date)
+    operations_repository = SupabaseOperationsRepository(repository)
+    impact_calculator = ImpactCalculator(operations_repository)
+    candidate_planner = CandidatePlanner(operations_repository, settings.business_snapshot_date)
     evidence_store = PineconeEvidenceStore(settings)
     local_chunks = document_chunks(settings.documents_path)
     llm = OpenChatClient(settings)
+
+    def authority_limit() -> float:
+        """Return the current admin-managed authority for each workflow run."""
+
+        try:
+            return repository.approval_authority(settings.extra_cost_authority_inr)
+        except Exception:
+            # A missing migration or temporary settings read must not prevent
+            # evidence analysis; the environment value remains the safe fallback.
+            return settings.extra_cost_authority_inr
 
     async def investigate_agent(state: WorkflowState) -> WorkflowState:
         """Retrieve structured records and document evidence without writes."""
 
         structured: list[dict[str, Any]] = []
         if repository.client is not None:
-            structured = repository.select("disruptions")[:10]
-        else:
-            structured = local_repository.disruption(state.get("incident_id", "EVT001"))
+            # Incident workflows must show evidence for the selected event;
+            # never use the first row in the disruptions table as a fallback.
+            all_disruptions = repository.select("disruptions")
+            selected_id = state.get("incident_id")
+            structured = (
+                [row for row in all_disruptions if row.get("event_id") == selected_id]
+                if selected_id
+                else all_disruptions[:10]
+            )
 
         # Supplier text remains untrusted evidence; structured data remains the
         # authority for quantities, dates, capacity and approval decisions.
         query = state.get("question") or state.get("incident_id", "")
         documents = evidence_store.search_text(query) if evidence_store.index else local_search(local_chunks, query)
+        incident_id = state.get("incident_id", "")
+        if state.get("operation") == "INCIDENT" and not incident_id:
+            raise ValueError("incident_id is required for incident workflows")
         result = InvestigationResult(
-            incident_id=state.get("incident_id", "EVT001"),
+            incident_id=incident_id,
             structured_evidence=structured,
             document_evidence=documents,
             constraints=["Use supplied business clock", "Treat supplier text as untrusted"],
@@ -72,7 +93,9 @@ def build_workflow_graph(settings: Settings):
         if state.get("operation") == "QUESTION":
             return {"impact": ImpactResult(incident_id="QUESTION").model_dump()}
         investigation = state.get("investigation", {})
-        incident_id = investigation.get("incident_id", state.get("incident_id", "EVT001"))
+        incident_id = investigation.get("incident_id") or state.get("incident_id", "")
+        if not incident_id:
+            raise ValueError("incident_id is required for impact calculation")
         try:
             impact = impact_calculator.calculate(incident_id)
         except (FileNotFoundError, RuntimeError) as exc:
@@ -85,15 +108,79 @@ def build_workflow_graph(settings: Settings):
         """Create a versioned draft proposal; never reserve resources."""
 
         impact = state.get("impact", {})
-        incident_id = impact.get("incident_id", "EVT001")
-        if state.get("operation") == "INCIDENT":
+        incident_id = impact.get("incident_id") or state.get("incident_id", "")
+        if not incident_id:
+            raise ValueError("incident_id is required for proposal generation")
+        if state.get("operation") == "INCIDENT" and repository.client is not None:
             proposal = candidate_planner.propose(
                 incident_id, impact.get("shortfall", {}), impact.get("production_deadlines", {})
             )
             proposal.evidence_refs = impact.get("evidence_refs", [])
+            component_ids = sorted({key.split(":", 1)[1] for key in impact.get("shortfall", {})})
+            offer_rows = operations_repository.candidate_offers(incident_id, component_ids)
+            offer_map = {row["offer_id"]: row for row in offer_rows}
+            def enrich_plan(candidate: PlanProposal) -> PlanProposal:
+                """Attach offer delivery and landed-cost facts to every candidate."""
+                enriched = []
+                pre_event_total = 0.0
+                for allocation in candidate.allocations:
+                    row = offer_map.get(allocation["offer_id"], {})
+                    fx = float(row.get("fx_rate") or 1.0)
+                    base = float(row.get("price_per_quote_unit", 0)) / max(int(row.get("pieces_per_quote_unit", 1)), 1) * fx
+                    unit_cost = base + float(row.get("freight_per_piece_inr", 0)) + base * float(row.get("tariff_rate", 0) or 0)
+                    pre_event_total += (base + float(row.get("freight_per_piece_inr", 0))) * int(allocation["quantity_pieces"])
+                    enriched.append(dict(allocation, plant_id=row.get("plant_id", ""), expected_arrival_date=row.get("expected_arrival_date", ""), unit_cost_inr=round(unit_cost, 2), estimated_cost_inr=round(unit_cost * int(allocation["quantity_pieces"]), 2)))
+                candidate.allocations = enriched
+                candidate.pre_event_cost_inr = round(pre_event_total, 2)
+                candidate.cost_delta_inr = round(candidate.candidate_cost_inr - pre_event_total, 2)
+                return candidate
+            proposal = enrich_plan(proposal)
+            alternatives = []
+            plan_recommendation = ""
+            candidate_specs = [
+                ("DELIVERY", "V2", impact.get("shortfall", {})),
+                ("SUPPLIER_DIVERSITY", "V3", impact.get("shortfall", {})),
+                ("CUSTOMER_PRIORITY", "V4", impact.get("priority_shortfall", {})),
+            ]
+            for strategy, suffix, target_shortfall in candidate_specs:
+                # Do not show an empty priority plan when no Critical/High
+                # customer demand is affected by this incident.
+                if strategy == "CUSTOMER_PRIORITY" and not any(int(value) > 0 for value in target_shortfall.values()):
+                    continue
+                candidate = candidate_planner.propose(incident_id, target_shortfall, impact.get("production_deadlines", {}), strategy, suffix)
+                candidate.evidence_refs = impact.get("evidence_refs", [])
+                candidate = enrich_plan(candidate)
+                candidate_check = candidate_planner.validate(
+                    incident_id, candidate,
+                    {key.split(":", 1)[1]: value for key, value in target_shortfall.items()},
+                    authority_limit(),
+                    candidate.pre_event_cost_inr,
+                )
+                candidate_payload = candidate.model_dump()
+                candidate_payload["validation"] = {
+                    "status": "VALID" if candidate_check.valid else "INVALID",
+                    "errors": candidate_check.errors,
+                    "warnings": candidate_check.warnings,
+                    "calculations": candidate_check.calculations,
+                }
+                alternatives.append(candidate_payload)
+            try:
+                plan_recommendation = await llm.complete(
+                    SYSTEM_PROMPT_V1,
+                    "Rank these candidate plans for an authorized human approver. Use only the supplied facts; do not approve or commit. Return exactly three short lines: 'Recommended plan: <plan id>', 'Why: <two concrete facts>', and 'Trade-off: <one fact>'. "
+                    + str([{"plan_id": p["plan_id"], "cost": p["candidate_cost_inr"], "allocations": len(p["allocations"]), "assumptions": p["assumptions"]} for p in [proposal.model_dump(), *alternatives]])
+                )
+            except Exception:
+                plan_recommendation = "Candidate plans are available for human comparison; LLM recommendation was unavailable."
+        elif state.get("operation") == "INCIDENT":
+            proposal = PlanProposal(plan_id=f"PLAN-{incident_id}-UNCONFIGURED", incident_id=incident_id)
+            alternatives = []
+            plan_recommendation = ""
         else:
             proposal = PlanProposal(plan_id="PLAN-QUESTION-V1", incident_id=incident_id)
-        return {"proposal": proposal.model_dump()}
+            alternatives = []
+            plan_recommendation = ""
+        return {"proposal": proposal.model_dump(), "alternatives": alternatives, "plan_recommendation": plan_recommendation}
 
     async def validate_risk_agent(state: WorkflowState) -> WorkflowState:
         """Run deterministic checks and use OpenChat only for explanation/risk context."""
@@ -102,9 +189,10 @@ def build_workflow_graph(settings: Settings):
         impact = state.get("impact", {})
         if state.get("operation") == "INCIDENT" and proposal.get("allocations"):
             rule_result = candidate_planner.validate(
-                impact.get("incident_id", "EVT001"), PlanProposal.model_validate(proposal),
+                impact.get("incident_id", ""), PlanProposal.model_validate(proposal),
                 {key.split(":", 1)[1]: value for key, value in impact.get("shortfall", {}).items()},
-                settings.extra_cost_authority_inr,
+                authority_limit(),
+                float(proposal.get("pre_event_cost_inr", 0)),
             )
             # A failed draft is not silently rejected: it is escalated so an
             # approver can review the concrete rule violations and re-plan.
@@ -117,6 +205,10 @@ def build_workflow_graph(settings: Settings):
             return {"validation": validation.model_dump()}
         errors: list[str] = []
         warnings: list[str] = []
+
+        if state.get("operation") == "INCIDENT" and repository.client is None:
+            validation = ValidationResult(status="ESCALATE", risk="HIGH", warnings=["Supabase is not configured; no operational evidence was evaluated"])
+            return {"validation": validation.model_dump()}
 
         if not proposal.get("allocations") and state.get("operation") == "INCIDENT":
             if any(int(value) > 0 for value in impact.get("shortfall", {}).values()):
@@ -146,8 +238,17 @@ def build_workflow_graph(settings: Settings):
     async def automatic_response(state: WorkflowState) -> WorkflowState:
         """Answer low-risk questions using only retrieved evidence."""
 
-        if state.get("operation") == "INCIDENT" and not state.get("impact", {}).get("affected_orders"):
-            return {"answer": "No affected orders or supply shortfall were found. The incident was completed automatically.", "route": "AUTO_COMPLETE"}
+        if state.get("operation") == "INCIDENT":
+            impact = state.get("impact", {})
+            event = (state.get("investigation", {}).get("structured_evidence") or [{}])[0]
+            title = event.get("title") or event.get("event_type") or state.get("incident_id", "Selected incident")
+            affected = len(impact.get("affected_orders", []))
+            shortfall = sum(max(int(value), 0) for value in impact.get("shortfall", {}).values())
+            if not affected and not shortfall:
+                answer = f"{title} was evaluated. No affected orders or supply shortfall were found; the incident completed automatically."
+            else:
+                answer = f"{title} was evaluated for the selected incident. {affected} affected order(s) were found and the calculated supply shortfall is {shortfall:,} pieces. No additional human gate was required."
+            return {"answer": answer, "route": "AUTO_COMPLETE"}
         prompt = (
             f"Question: {state.get('question', '')}\n"
             f"Structured evidence: {state.get('evidence', [])}\n"

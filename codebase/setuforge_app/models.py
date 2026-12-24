@@ -32,6 +32,30 @@ class ApprovalRequest(BaseModel):
     idempotency_key: str = Field(min_length=8, max_length=120)
 
 
+class IncidentCreateRequest(BaseModel):
+    """Admin-authored disruption event that can be evaluated by the workflow."""
+
+    event_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
+    event_type: Literal["TARIFF", "DELIVERY_CHECK", "SUPPLY_SHORTAGE", "QUALIFICATION_EXPIRY", "PRICE_CHANGE"]
+    title: str = Field(min_length=1, max_length=240)
+    announced_at: str = Field(min_length=10, max_length=40)
+    effective_from: str = Field(min_length=10, max_length=40)
+    policy_id: str | None = Field(default=None, max_length=80)
+    source_doc_id: str = Field(default="ADMIN_UI", min_length=1, max_length=120)
+
+
+class IncidentResolutionRequest(BaseModel):
+    """Administrator's durable resolution decision for one incident."""
+
+    note: str = Field(default="Resolved from the Admin incidents screen.", max_length=1000)
+
+
+class AuthoritySettingsRequest(BaseModel):
+    """Admin-only update for the extra-cost approval authority."""
+
+    extra_cost_authority_inr: float = Field(gt=0, le=1_000_000_000_000)
+
+
 class ConversationSummary(BaseModel):
     """Conversation visible to its authenticated owner."""
 
@@ -78,7 +102,9 @@ class ImpactResult(BaseModel):
     available_inventory: dict[str, int] = Field(default_factory=dict)
     timely_inbound: dict[str, int] = Field(default_factory=dict)
     shortfall: dict[str, int] = Field(default_factory=dict)
+    priority_shortfall: dict[str, int] = Field(default_factory=dict)
     evidence_refs: list[EvidenceRefModel] = Field(default_factory=list)
+    order_details: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class PlanProposal(BaseModel):
@@ -90,6 +116,8 @@ class PlanProposal(BaseModel):
     allocations: list[dict[str, Any]] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
     candidate_cost_inr: float = 0.0
+    pre_event_cost_inr: float = 0.0
+    cost_delta_inr: float = 0.0
     evidence_refs: list[EvidenceRefModel] = Field(default_factory=list)
 
 
@@ -135,6 +163,9 @@ class Allocation:
     supplier_id: str
     component_id: str
     quantity_pieces: int
+    expected_arrival_date: str = ""
+    unit_cost_inr: float = 0.0
+    estimated_cost_inr: float = 0.0
 
 
 @dataclass

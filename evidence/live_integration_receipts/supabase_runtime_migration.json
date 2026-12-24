@@ -1,0 +1,21 @@
+{
+  "provider": "Supabase Postgres",
+  "operation": "runtime migration and authority seed",
+  "observed_at_utc": "2026-12-20T11:23:56Z",
+  "migration_file": "codebase/migrations/001_runtime.sql",
+  "additional_objects": [
+    "public.business_settings",
+    "public.business_setting_audit"
+  ],
+  "migration_result": "APPLIED",
+  "grants_result": "APPLIED_TO_SERVICE_ROLE",
+  "verification": {
+    "business_settings_readable": true,
+    "business_setting_audit_readable": true,
+    "seeded_setting_key": "approval_extra_cost_authority_inr",
+    "seeded_numeric_value_inr": 600000,
+    "updated_by_alias": "migration"
+  },
+  "secrets_redacted": true,
+  "identifiers_redacted": true
+}

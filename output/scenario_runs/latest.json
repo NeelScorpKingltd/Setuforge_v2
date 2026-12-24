@@ -16,18 +16,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 4473000.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 4403000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4473000.0,
-          "extra_cost_inr": 4473000.0,
+          "candidate_cost_inr": 4403000.0,
+          "extra_cost_inr": 170000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -47,18 +45,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 4473000.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 4403000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4473000.0,
-          "extra_cost_inr": 4473000.0,
+          "candidate_cost_inr": 4403000.0,
+          "extra_cost_inr": 170000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -78,18 +74,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 4473000.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 4403000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4473000.0,
-          "extra_cost_inr": 4473000.0,
+          "candidate_cost_inr": 4403000.0,
+          "extra_cost_inr": 170000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -107,18 +101,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 4,
-        "candidate_cost_inr": 4573000.0
+        "allocation_count": 3,
+        "candidate_cost_inr": 4503000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4573000.0,
-          "extra_cost_inr": 4573000.0,
+          "candidate_cost_inr": 4503000.0,
+          "extra_cost_inr": 420000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -136,18 +128,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 4977000.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 4907000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4977000.0,
-          "extra_cost_inr": 4977000.0,
+          "candidate_cost_inr": 4907000.0,
+          "extra_cost_inr": 250000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -165,18 +155,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 5229000.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 5159000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 5229000.0,
-          "extra_cost_inr": 5229000.0,
+          "candidate_cost_inr": 5159000.0,
+          "extra_cost_inr": 290000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -194,18 +182,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 4477500.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 4407500.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4477500.0,
-          "extra_cost_inr": 4477500.0,
+          "candidate_cost_inr": 4407500.0,
+          "extra_cost_inr": 200000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -223,18 +209,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 4473000.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 4403000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4473000.0,
-          "extra_cost_inr": 4473000.0,
+          "candidate_cost_inr": 4403000.0,
+          "extra_cost_inr": 170000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -252,18 +236,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 4473000.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 4403000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4473000.0,
-          "extra_cost_inr": 4473000.0,
+          "candidate_cost_inr": 4403000.0,
+          "extra_cost_inr": 170000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -311,18 +293,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 4,
-        "candidate_cost_inr": 4573000.0
+        "allocation_count": 3,
+        "candidate_cost_inr": 4503000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4573000.0,
-          "extra_cost_inr": 4573000.0,
+          "candidate_cost_inr": 4503000.0,
+          "extra_cost_inr": 420000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -340,18 +320,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 4473000.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 4403000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4473000.0,
-          "extra_cost_inr": 4473000.0,
+          "candidate_cost_inr": 4403000.0,
+          "extra_cost_inr": 170000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -371,18 +349,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 4473000.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 4403000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4473000.0,
-          "extra_cost_inr": 4473000.0,
+          "candidate_cost_inr": 4403000.0,
+          "extra_cost_inr": 170000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -402,8 +378,8 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 4473000.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 4403000.0
       },
       "validation": {
         "valid": false,
@@ -412,8 +388,8 @@
         ],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4473000.0,
-          "extra_cost_inr": 4473000.0,
+          "candidate_cost_inr": 4403000.0,
+          "extra_cost_inr": 170000.0,
           "authority_limit_inr": 100000.0
         }
       }
@@ -431,18 +407,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 4473000.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 4403000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4473000.0,
-          "extra_cost_inr": 4473000.0,
+          "candidate_cost_inr": 4403000.0,
+          "extra_cost_inr": 170000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -462,18 +436,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 4473000.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 4403000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4473000.0,
-          "extra_cost_inr": 4473000.0,
+          "candidate_cost_inr": 4403000.0,
+          "extra_cost_inr": 170000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -493,18 +465,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 4473000.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 4403000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4473000.0,
-          "extra_cost_inr": 4473000.0,
+          "candidate_cost_inr": 4403000.0,
+          "extra_cost_inr": 170000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -524,18 +494,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 4473000.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 4403000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4473000.0,
-          "extra_cost_inr": 4473000.0,
+          "candidate_cost_inr": 4403000.0,
+          "extra_cost_inr": 170000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -553,18 +521,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 4033000.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 3963000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4033000.0,
-          "extra_cost_inr": 4033000.0,
+          "candidate_cost_inr": 3963000.0,
+          "extra_cost_inr": 120000.0,
           "authority_limit_inr": 600000.0
         }
       }
@@ -584,18 +550,16 @@
       },
       "proposal": {
         "plan_id": "PLAN-EVT001-V1",
-        "allocation_count": 5,
-        "candidate_cost_inr": 4473000.0
+        "allocation_count": 4,
+        "candidate_cost_inr": 4403000.0
       },
       "validation": {
-        "valid": false,
-        "errors": [
-          "candidate exceeds approver extra-cost authority"
-        ],
+        "valid": true,
+        "errors": [],
         "warnings": [],
         "calculations": {
-          "candidate_cost_inr": 4473000.0,
-          "extra_cost_inr": 4473000.0,
+          "candidate_cost_inr": 4403000.0,
+          "extra_cost_inr": 170000.0,
           "authority_limit_inr": 600000.0
         }
       }

@@ -42,3 +42,19 @@ def test_validator_blocks_missing_fx():
     )
     assert not result.valid
     assert any("FX" in error for error in result.errors)
+
+
+def test_validator_uses_incremental_cost_for_authority():
+    """A plan within extra-cost authority remains valid even when its total cost is larger."""
+
+    offer = make_offer(tariff_rate=0.2)
+    result = validate_plan(
+        [Allocation("OF1", "S1", "C1", 100)],
+        {"OF1": offer},
+        {"C1": 100},
+        pre_event_cost_inr=11000,
+        authority_limit_inr=2500,
+    )
+    assert result.valid
+    assert result.calculations["candidate_cost_inr"] == 13000
+    assert result.calculations["extra_cost_inr"] == 2000

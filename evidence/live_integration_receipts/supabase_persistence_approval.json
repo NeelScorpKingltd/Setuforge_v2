@@ -1,0 +1,24 @@
+{
+  "provider": "Supabase Postgres",
+  "operation": "runtime persistence verification",
+  "observed_at_utc": "2026-12-20T11:24:00Z",
+  "workflow_runs": {
+    "count_observed": 15,
+    "completed_sample": true,
+    "sample_status": "COMPLETED",
+    "sample_route": "HUMAN_REQUIRED",
+    "identifiers_redacted": true
+  },
+  "plans": {
+    "count_observed": 39,
+    "sample_status": "PROPOSED",
+    "sample_cost_fields_present": true,
+    "identifiers_redacted": true
+  },
+  "approvals": {
+    "count_observed": 0,
+    "receipt_status": "NO_APPROVAL_COMMITTED",
+    "note": "The live sample contained proposed plans but no approval decision; no approval was fabricated."
+  },
+  "secrets_redacted": true
+}

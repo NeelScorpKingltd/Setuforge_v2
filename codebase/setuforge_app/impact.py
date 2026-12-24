@@ -32,6 +32,7 @@ class ImpactCalculator:
         grouped_shortfall: dict[str, int] = defaultdict(int)
         deadlines: dict[str, str] = {}
         affected_orders: set[str] = set()
+        order_details: dict[str, dict[str, Any]] = {}
 
         stock = {(row["plant_id"], row["component_id"]): row["available_pieces"] for row in inventory_rows}
         inbound = defaultdict(list)
@@ -49,6 +50,7 @@ class ImpactCalculator:
             deadline = self._deadline(row["due_date"], row["production_days"])
             deadlines[order_id] = deadline
             affected_orders.add(order_id)
+            order_details[order_id] = {"order_id": order_id, "customer_id": row.get("customer_id"), "customer_priority": row.get("customer_priority", "UNCLASSIFIED"), "plant_id": plant_id, "due_date": row.get("due_date"), "production_deadline": deadline, "status": row.get("status", "OPEN")}
             required = int(row["required_pieces"])
             grouped_demand[key] += required
 
@@ -68,6 +70,42 @@ class ImpactCalculator:
 
             grouped_shortfall[key] += max(0, remaining)
 
+        # Recalculate the gap with Critical and High customer demand consuming
+        # stock first. This is a separate planning target; the normal shortfall
+        # above remains the source-of-truth incident impact.
+        priority_shortfall: dict[str, int] = defaultdict(int)
+        priority_rank = {"CRITICAL": 0, "HIGH": 1, "NORMAL": 2, "LOW": 3}
+        priority_stock = {(row["plant_id"], row["component_id"]): row["available_pieces"] for row in inventory_rows}
+        priority_inbound = defaultdict(list)
+        for row in inbound_rows:
+            priority_inbound[(row["plant_id"], row["component_id"])].append(row)
+        priority_used = defaultdict(int)
+        ordered_requirements = sorted(
+            requirements,
+            key=lambda row: (
+                priority_rank.get(str(row.get("customer_priority", "UNCLASSIFIED")).upper(), 4),
+                self._deadline(row["due_date"], row["production_days"]),
+                row.get("order_id", ""),
+            ),
+        )
+        for row in ordered_requirements:
+            if str(row.get("customer_priority", "")).upper() not in {"CRITICAL", "HIGH"}:
+                continue
+            stock_key = (row["plant_id"], row["component_id"])
+            remaining = int(row["required_pieces"])
+            usable_stock = min(priority_stock.get(stock_key, 0), remaining)
+            priority_stock[stock_key] = priority_stock.get(stock_key, 0) - usable_stock
+            remaining -= usable_stock
+            deadline = self._deadline(row["due_date"], row["production_days"])
+            for shipment in priority_inbound[stock_key]:
+                if remaining <= 0 or shipment["expected_arrival_date"] > deadline:
+                    continue
+                available = int(shipment["quantity_pieces"]) - priority_used[shipment["inbound_id"]]
+                used = min(available, remaining)
+                priority_used[shipment["inbound_id"]] += used
+                remaining -= used
+            priority_shortfall[f"{row['plant_id']}:{row['component_id']}"] += max(0, remaining)
+
         for row in inventory_rows:
             grouped_inventory[f"{row['plant_id']}:{row['component_id']}"] += int(row["available_pieces"])
 
@@ -84,6 +122,8 @@ class ImpactCalculator:
             available_inventory=dict(grouped_inventory),
             timely_inbound=dict(grouped_inbound),
             shortfall=dict(grouped_shortfall),
+            priority_shortfall=dict(priority_shortfall),
             evidence_refs=evidence,
+            order_details=list(order_details.values()),
         )
 

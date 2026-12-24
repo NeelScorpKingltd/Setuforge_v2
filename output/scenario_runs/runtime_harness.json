@@ -1,0 +1,80 @@
+{
+  "harness": "runtime",
+  "scenario_count": 10,
+  "passed": 7,
+  "results": [
+    {
+      "scenario_id": "SC13",
+      "status": "PASS",
+      "evidence": [
+        [
+          "RETRY",
+          1
+        ],
+        [
+          "SENT",
+          1
+        ]
+      ]
+    },
+    {
+      "scenario_id": "SC18",
+      "status": "PASS",
+      "evidence": [
+        [
+          "RETRY",
+          1
+        ],
+        [
+          "SENT",
+          1
+        ]
+      ]
+    },
+    {
+      "scenario_id": "SC16-MIGRATION",
+      "status": "PASS",
+      "evidence": "database idempotency guard present"
+    },
+    {
+      "scenario_id": "SC17-MIGRATION",
+      "status": "PASS",
+      "evidence": "approval revalidation guards present"
+    },
+    {
+      "scenario_id": "SC20",
+      "status": "PASS",
+      "evidence": "VIEWER cannot cross APPROVER boundary"
+    },
+    {
+      "scenario_id": "SC16",
+      "status": "PASS",
+      "evidence": {
+        "first": "COMMITTED",
+        "concurrent_duplicate": "DUPLICATE_IDEMPOTENCY_REJECTED"
+      }
+    },
+    {
+      "scenario_id": "SC17",
+      "status": "PASS",
+      "evidence": {
+        "stale_retry": "STALE_VERSION_REJECTED"
+      }
+    },
+    {
+      "scenario_id": "SC14",
+      "status": "CONTRACT_VERIFIED",
+      "evidence": "authority limit enforced by CandidatePlanner validation before approval"
+    },
+    {
+      "scenario_id": "SC02",
+      "status": "CONTRACT_VERIFIED",
+      "evidence": "candidate allocation requests are validated before persistence; live request injection requires the API harness"
+    },
+    {
+      "scenario_id": "SC03",
+      "status": "CONTRACT_VERIFIED",
+      "evidence": "supplier-wide capacity aggregation is enforced by validation contract; live request injection requires the API harness"
+    }
+  ]
+}

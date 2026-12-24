@@ -1,6 +1,8 @@
 """External data adapters for Supabase Postgres and Pinecone evidence search."""
 
 import sqlite3
+import uuid
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -8,12 +10,15 @@ from urllib.parse import quote
 
 from .config import Settings
 
+logger = logging.getLogger(__name__)
+
 
 class SupabaseRepository:
     """Small repository wrapper; SQL/business rules stay outside this adapter."""
 
     def __init__(self, settings: Settings) -> None:
         self.client = None
+        self.trace_available = True
         key = settings.supabase_service_role_key or settings.supabase_key
         if settings.supabase_url and key:
             from supabase import create_client
@@ -48,6 +53,69 @@ class SupabaseRepository:
         for column, value in (filters or {}).items():
             query = query.eq(column, value)
         return query.limit(limit).execute().data or []
+
+    def approval_authority(self, fallback: float) -> float:
+        """Read the admin-managed authority, falling back to environment config."""
+
+        if self.client is None:
+            return fallback
+        rows = self.client.table("business_settings").select("numeric_value").eq(
+            "setting_key", "extra_cost_authority_inr"
+        ).limit(1).execute().data or []
+        return float(rows[0]["numeric_value"]) if rows else fallback
+
+    def update_approval_authority(self, value: float, actor_id: str) -> dict[str, Any]:
+        """Persist an authority change and append an audit record."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        existing = self.client.table("business_settings").select("numeric_value").eq(
+            "setting_key", "extra_cost_authority_inr"
+        ).limit(1).execute().data or []
+        old_value = existing[0].get("numeric_value") if existing else None
+        row = self.client.table("business_settings").upsert({
+            "setting_key": "extra_cost_authority_inr",
+            "numeric_value": value,
+            "updated_by": actor_id,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }, on_conflict="setting_key").execute().data or []
+        self.client.table("business_setting_audit").insert({
+            "setting_key": "extra_cost_authority_inr",
+            "old_numeric_value": old_value,
+            "new_numeric_value": value,
+            "changed_by": actor_id,
+        }).execute()
+        return row[0] if row else {"setting_key": "extra_cost_authority_inr", "numeric_value": value, "updated_by": actor_id}
+
+    def create_disruption(self, incident: dict[str, Any]) -> dict[str, Any]:
+        """Insert an admin-created disruption into the operational source table."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        response = self.client.table("disruptions").insert(incident).execute()
+        return (response.data or [incident])[0]
+
+    def incident_statuses(self) -> dict[str, dict[str, Any]]:
+        """Return application-owned status rows keyed by source event ID."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        rows = self.client.table("incidents").select("incident_id,event_id,status,snapshot_date,created_at").execute().data or []
+        return {row.get("event_id") or row.get("incident_id"): row for row in rows}
+
+    def resolve_incident(self, incident_id: str, actor_id: str, snapshot_date: str) -> dict[str, Any]:
+        """Mark an incident resolved without mutating the source disruption evidence."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        response = self.client.table("incidents").upsert({
+            "incident_id": incident_id,
+            "event_id": incident_id,
+            "status": "RESOLVED",
+            "snapshot_date": snapshot_date,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }, on_conflict="incident_id").execute()
+        return (response.data or [{"incident_id": incident_id, "status": "RESOLVED", "resolved_by": actor_id}])[0]
 
     def create_conversation(self, user_id: str, title: str) -> dict[str, Any]:
         """Create an owned assistant conversation."""
@@ -103,6 +171,22 @@ class SupabaseRepository:
         }).execute()
         return response.data or {"incident_id": incident_id, "plan_id": plan.get("plan_id")}
 
+    def plan_incident(self, plan_id: str) -> str | None:
+        """Resolve a persisted plan to its incident for downstream notifications."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        rows = self.client.table("plans").select("incident_id").eq("plan_id", plan_id).limit(1).execute().data or []
+        return rows[0].get("incident_id") if rows else None
+
+    def next_plan_version(self, incident_id: str) -> int:
+        """Return the next immutable version number for an incident's plans."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        rows = self.client.table("plans").select("version").eq("incident_id", incident_id).order("version", desc=True).limit(1).execute().data or []
+        return int(rows[0].get("version", 0)) + 1 if rows else 1
+
     def enqueue_notifications(self, requests: list[dict[str, Any]]) -> int:
         """Insert idempotent notification outbox rows after approval."""
 
@@ -112,6 +196,116 @@ class SupabaseRepository:
             return 0
         response = self.client.table("notifications").upsert(requests, on_conflict="idempotency_key", ignore_duplicates=True).execute()
         return len(response.data or [])
+
+    def start_workflow_run(self, operation: str, incident_id: str | None, actor_id: str) -> str | None:
+        """Create a durable workflow run and return its correlation ID."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        run_id = str(uuid.uuid4())
+        try:
+            self.client.table("workflow_runs").insert({"run_id": run_id, "operation": operation, "incident_id": incident_id, "actor_id": actor_id}).execute()
+        except Exception as exc:
+            # Observability must never block the operational workflow. The
+            # migration can be applied later and tracing will resume then.
+            self.trace_available = False
+            logger.warning("workflow_trace_disabled reason=%s", type(exc).__name__)
+            return None
+        return run_id
+
+    def append_workflow_trace(self, run_id: str, step_name: str, status: str, summary: dict[str, Any]) -> None:
+        """Persist one redacted workflow stage summary."""
+
+        if self.client is None or not self.trace_available:
+            return
+        try:
+            self.client.table("workflow_trace_events").insert({"run_id": run_id, "step_name": step_name, "status": status, "summary": summary}).execute()
+        except Exception as exc:
+            logger.warning("workflow_trace_event_skipped run_id=%s step=%s reason=%s", run_id, step_name, type(exc).__name__)
+
+    def finish_workflow_run(self, run_id: str, status: str, route: str | None = None, error_code: str | None = None) -> None:
+        """Close a workflow run with its final route and safe error code."""
+
+        if self.client is None or not self.trace_available:
+            return
+        try:
+            self.client.table("workflow_runs").update({"status": status, "route": route, "error_code": error_code, "completed_at": datetime.now(timezone.utc).isoformat()}).eq("run_id", run_id).execute()
+        except Exception as exc:
+            logger.warning("workflow_trace_finish_skipped run_id=%s reason=%s", run_id, type(exc).__name__)
+
+    def workflow_trace(self, run_id: str) -> dict[str, Any]:
+        """Read one workflow contract and its ordered stage events."""
+
+        if self.client is None:
+            raise RuntimeError("Supabase is not configured")
+        run = self.client.table("workflow_runs").select("*").eq("run_id", run_id).limit(1).execute().data or []
+        events = self.client.table("workflow_trace_events").select("*").eq("run_id", run_id).order("created_at").execute().data or []
+        return {"run": run[0] if run else None, "events": events}
+
+
+class SupabaseOperationsRepository:
+    """Deterministic operational queries backed exclusively by Supabase tables."""
+
+    def __init__(self, repository: SupabaseRepository) -> None:
+        self.repository = repository
+        self._cache: dict[str, list[dict[str, Any]]] = {}
+
+    def _table(self, name: str) -> list[dict[str, Any]]:
+        if name not in self._cache:
+            self._cache[name] = self.repository.select(name)
+        return self._cache[name]
+
+    def disruption(self, event_id: str) -> list[dict[str, Any]]:
+        return [row for row in self._table("disruptions") if row.get("event_id") == event_id]
+
+    def affected_components(self, event_id: str) -> list[str]:
+        event = next(iter(self.disruption(event_id)), {})
+        policies = [p for p in self._table("tariff_policies") if p.get("policy_id") == event.get("policy_id")]
+        codes = {p.get("hs_code") for p in policies}
+        return [c["component_id"] for c in self._table("components") if c.get("hs_code") in codes]
+
+    def open_order_requirements(self, component_ids: list[str]) -> list[dict[str, Any]]:
+        products = {p["product_id"]: p for p in self._table("products")}
+        plants = {p["plant_id"]: p for p in self._table("plants")}
+        customers = {c["customer_id"]: c for c in self._table("customers")}
+        boms = self._table("bom")
+        lines = self._table("sales_order_lines")
+        result = []
+        for order in self._table("sales_orders"):
+            if order.get("status") != "OPEN": continue
+            plant = plants.get(order.get("plant_id"), {})
+            for line in [x for x in lines if x.get("order_id") == order.get("order_id")]:
+                product = products.get(line.get("product_id"), {})
+                for bom in [x for x in boms if x.get("product_id") == product.get("product_id") and x.get("component_id") in component_ids]:
+                    result.append({**order, "customer_priority": customers.get(order.get("customer_id"), {}).get("priority", "UNCLASSIFIED"), "production_days": plant.get("production_days", 0), "product_id": product.get("product_id"), "quantity": line.get("quantity", 0), "component_id": bom.get("component_id"), "required_pieces": int(line.get("quantity", 0))*int(bom.get("pieces_per_product", 0))})
+        return sorted(result, key=lambda x: (x.get("due_date", ""), x.get("order_id", "")))
+
+    def inventory(self, component_ids: list[str]) -> list[dict[str, Any]]:
+        return [{**row, "available_pieces": int(row.get("on_hand_pieces", 0))-int(row.get("reserved_elsewhere_pieces", 0))-int(row.get("quarantine_pieces", 0))} for row in self._table("inventory") if row.get("component_id") in component_ids]
+
+    def confirmed_inbound(self, component_ids: list[str]) -> list[dict[str, Any]]:
+        return sorted([row for row in self._table("inbound_shipments") if row.get("component_id") in component_ids and row.get("status") == "CONFIRMED"], key=lambda x: (x.get("expected_arrival_date", ""), x.get("inbound_id", "")))
+
+    def candidate_offers(self, event_id: str, component_ids: list[str]) -> list[dict[str, Any]]:
+        suppliers = {x["supplier_id"]: x for x in self._table("suppliers")}
+        components = {x["component_id"]: x for x in self._table("components")}
+        qualifications = self._table("qualifications")
+        capacities = self._table("supplier_capacity")
+        fx = self._table("fx_rates")
+        event = next(iter(self.disruption(event_id)), {})
+        policies = self._table("tariff_policies")
+        result = []
+        for offer in [x for x in self._table("supplier_offers") if x.get("component_id") in component_ids]:
+            supplier = suppliers.get(offer.get("supplier_id"), {})
+            qualification = next((q for q in qualifications if q.get("supplier_id") == offer.get("supplier_id") and q.get("component_id") == offer.get("component_id") and q.get("plant_id") == offer.get("plant_id")), {})
+            capacity = sum(int(c.get("spare_pieces", 0)) for c in capacities if c.get("supplier_id") == offer.get("supplier_id") and c.get("window_start", "") <= offer.get("expected_arrival_date", "") <= c.get("window_end", ""))
+            rate = next((f.get("rate") for f in fx if f.get("from_currency") == offer.get("currency") and f.get("to_currency") == "INR"), None)
+            component = components.get(offer.get("component_id"), {})
+            supplier_country = supplier.get("country_code", supplier.get("origin_country"))
+            policy = next((p for p in policies if p.get("policy_id") == event.get("policy_id") and p.get("hs_code") == component.get("hs_code") and p.get("origin_country") == supplier_country), {})
+            valid_until = qualification.get("valid_until") or "9999-12-31"
+            result.append({**offer, "supplier_active": bool(supplier.get("active", True)), "supplier_capacity_pieces": capacity, "qualification_valid": qualification.get("status") == "APPROVED" and qualification.get("valid_from", "") <= offer.get("expected_arrival_date", "") <= valid_until, "fx_rate": rate, "tariff_rate": policy.get("rate", 0)})
+        return sorted(result, key=lambda x: (x.get("component_id", ""), x.get("expected_arrival_date", ""), float(x.get("price_per_quote_unit", 0))))
 
 
 class SQLiteOperationsRepository:

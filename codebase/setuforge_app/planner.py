@@ -15,13 +15,13 @@ class CandidatePlanner:
         self.repository = repository
         self.snapshot_date = snapshot_date
 
-    def propose(self, event_id: str, shortfall: dict[str, int], deadlines: dict[str, str]) -> PlanProposal:
-        """Allocate each plant/component shortfall across eligible offers."""
+    def propose(self, event_id: str, shortfall: dict[str, int], deadlines: dict[str, str], strategy: str = "COST", plan_suffix: str = "V1") -> PlanProposal:
+        """Allocate shortfall using a transparent cost, delivery, or supplier strategy."""
 
         component_ids = sorted({key.split(":", 1)[1] for key in shortfall})
         rows = self.repository.candidate_offers(event_id, component_ids)
         earliest_deadline = min(deadlines.values()) if deadlines else "9999-12-31"
-        offers: list[tuple[Offer, float, str]] = []
+        offers: list[tuple[Offer, float, str, str]] = []
         for row in rows:
             if row["expected_arrival_date"] > earliest_deadline:
                 continue
@@ -39,14 +39,26 @@ class CandidatePlanner:
                 quote_current=row["valid_until"] >= self.snapshot_date, tariff_rate=float(row["tariff_rate"] or 0),
             )
             if offer.supplier_active and offer.qualification_valid and offer.quote_current:
-                offers.append((offer, landed_cost_per_piece(offer, float(fx_rate)), row["plant_id"]))
+                offers.append((offer, landed_cost_per_piece(offer, float(fx_rate)), row["plant_id"], row["expected_arrival_date"]))
+
+        if strategy == "DELIVERY":
+            offers.sort(key=lambda item: (item[3], item[1], item[0].supplier_id))
+        elif strategy == "SUPPLIER_DIVERSITY":
+            offers.sort(key=lambda item: (item[0].supplier_id, item[1], item[3]))
+        else:
+            offers.sort(key=lambda item: (item[1], item[3], item[0].supplier_id))
 
         allocations: list[Allocation] = []
         total_cost = 0.0
-        for key, required in shortfall.items():
+        allocation_keys = list(shortfall.items())
+        if strategy == "CUSTOMER_PRIORITY":
+            # The caller supplies only the Critical/High target for this plan.
+            # Sort deterministically so earlier deadlines are protected first.
+            allocation_keys.sort(key=lambda item: item[0])
+        for key, required in allocation_keys:
             plant_id, component_id = key.split(":", 1)
             remaining = int(required)
-            candidates = [(o, c) for o, c, plant in offers if o.component_id == component_id and plant == plant_id]
+            candidates = [(o, c) for o, c, plant, _arrival in offers if o.component_id == component_id and plant == plant_id]
             for offer, cost in candidates:
                 if remaining <= 0:
                     break
@@ -62,13 +74,23 @@ class CandidatePlanner:
                 remaining -= quantity
 
         return PlanProposal(
-            plan_id=f"PLAN-{event_id}-V1", incident_id=event_id,
+            plan_id=f"PLAN-{event_id}-{plan_suffix}", incident_id=event_id,
             allocations=[a.__dict__ for a in allocations],
-            assumptions=["Greedy lowest-landed-cost draft", "No resources reserved until approval"],
+            assumptions=[
+                ("Prioritizes Critical and High customer demand" if strategy == "CUSTOMER_PRIORITY" else f"Greedy {strategy.lower()}-ranked draft"),
+                "No resources reserved until approval",
+            ],
             candidate_cost_inr=round(total_cost, 2),
         )
 
-    def validate(self, event_id: str, proposal: PlanProposal, required: dict[str, int], authority_limit: float) -> RuleValidationResult:
+    def validate(
+        self,
+        event_id: str,
+        proposal: PlanProposal,
+        required: dict[str, int],
+        authority_limit: float,
+        pre_event_cost_inr: float | None = None,
+    ) -> RuleValidationResult:
         """Rebuild offer facts and independently validate a draft proposal."""
 
         component_ids = sorted({a["component_id"] for a in proposal.allocations})
@@ -87,5 +109,19 @@ class CandidatePlanner:
             )
             if row.get("fx_rate") is not None:
                 fx_rates[row["currency"]] = float(row["fx_rate"])
-        allocations = [Allocation(**a) for a in proposal.allocations]
-        return validate_plan(allocations, offers, required, 0.0, authority_limit, fx_rates)
+        # Proposal rows may contain UI enrichment fields (plant, delivery and
+        # calculated costs). Keep only the allocation contract for validation.
+        allocations = [
+            Allocation(
+                offer_id=a["offer_id"],
+                supplier_id=a["supplier_id"],
+                component_id=a["component_id"],
+                quantity_pieces=int(a["quantity_pieces"]),
+                expected_arrival_date=a.get("expected_arrival_date", ""),
+                unit_cost_inr=float(a.get("unit_cost_inr", 0)),
+                estimated_cost_inr=float(a.get("estimated_cost_inr", 0)),
+            )
+            for a in proposal.allocations
+        ]
+        baseline = proposal.pre_event_cost_inr if pre_event_cost_inr is None else pre_event_cost_inr
+        return validate_plan(allocations, offers, required, baseline, authority_limit, fx_rates)
