@@ -1,24 +1,31 @@
 {
   "provider": "Supabase Postgres",
-  "operation": "runtime persistence verification",
-  "observed_at_utc": "2026-12-20T11:24:00Z",
+  "operation": "live_e2e_persistence_approval_and_restart",
+  "observed_at_utc": "2026-12-25T22:20:57.825103+00:00",
+  "incident_id": "EVT001",
+  "committed_plan_id": "PLAN-EVT001-V1",
   "workflow_runs": {
-    "count_observed": 15,
+    "count_observed": 10,
     "completed_sample": true,
-    "sample_status": "COMPLETED",
-    "sample_route": "HUMAN_REQUIRED",
     "identifiers_redacted": true
   },
   "plans": {
-    "count_observed": 39,
-    "sample_status": "PROPOSED",
-    "sample_cost_fields_present": true,
-    "identifiers_redacted": true
+    "count_observed": 3,
+    "committed_status": "APPROVED",
+    "incident_status": "PLAN_APPROVED"
   },
   "approvals": {
-    "count_observed": 0,
-    "receipt_status": "NO_APPROVAL_COMMITTED",
-    "note": "The live sample contained proposed plans but no approval decision; no approval was fabricated."
+    "count_observed": 1,
+    "receipt_status": "APPROVAL_COMMITTED"
   },
-  "secrets_redacted": true
+  "reservations": {
+    "count_observed": 5,
+    "total_pieces_reserved": 9000
+  },
+  "post_restart_verified": true,
+  "server_pids_distinct": true,
+  "viewer_403_verified": true,
+  "health_supabase_configured": true,
+  "secrets_redacted": true,
+  "identifiers_redacted": true
 }

@@ -21,8 +21,12 @@ def main() -> None:
     args = parser.parse_args()
     settings = Settings()
     repository = SupabaseRepository(settings)
-    sender = TelegramNotificationSender(settings.telegram_bot_token, settings.telegram_chat_id) if settings.notification_provider.lower() == "telegram" else WebhookNotificationSender(settings.notification_webhook_url)
-    worker = NotificationWorker(repository, sender)
+    sender = (
+        TelegramNotificationSender(settings.telegram_bot_token, settings.telegram_chat_id)
+        if settings.notification_provider.lower() == "telegram"
+        else WebhookNotificationSender(settings.notification_webhook_url, settings.notification_webhook_secret)
+    )
+    worker = NotificationWorker(repository, sender, max_attempts=settings.max_notification_attempts)
     while True:
         print(worker.run_once())
         if args.once:

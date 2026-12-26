@@ -1,7 +1,7 @@
 {
   "provider": "Pinecone",
   "operation": "documents.search",
-  "observed_at_utc": "2026-12-20T11:25:50.688597+00:00",
+  "observed_at_utc": "2026-12-25T22:07:42.188259+00:00",
   "index_name": "setuforge-evidence",
   "namespace": "setuforge",
   "api_key_redacted": true,
@@ -9,10 +9,10 @@
   "provider_reachable": true,
   "hit_count": 3,
   "hit_ids_redacted": [
-    "ad530513",
     "65b702fb",
+    "ad530513",
     "831481a4"
   ],
-  "latency_ms": 3577.6,
+  "latency_ms": 3557.24,
   "outcome": "MATCHED"
 }

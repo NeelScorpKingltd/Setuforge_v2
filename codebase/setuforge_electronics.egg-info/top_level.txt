@@ -1,4 +1,0 @@
-frontend
-migrations
-setuforge_app
-tests

@@ -24,6 +24,7 @@ from apply_scenario import apply  # type: ignore  # supplied fixture utility
 from setuforge_app.impact import ImpactCalculator
 from setuforge_app.planner import CandidatePlanner
 from setuforge_app.repositories import SQLiteOperationsRepository
+from setuforge_app.rules import pre_disruption_baseline_cost
 
 
 def run_one(base: Path, scenario_path: Path, workdir: Path) -> dict:
@@ -40,26 +41,22 @@ def run_one(base: Path, scenario_path: Path, workdir: Path) -> dict:
     if not event_id:
         raise ValueError(f"{spec['scenario_id']} is missing required event_id")
     impact = ImpactCalculator(repository).calculate(event_id)
+    deadlines = impact.component_deadlines or impact.production_deadlines
     proposal = CandidatePlanner(repository).propose(
-        event_id, impact.shortfall, impact.production_deadlines
+        event_id, impact.shortfall, deadlines
     )
     # Reproduce the production workflow's pre-event baseline so authority is
     # evaluated against incremental cost, not the full procurement total.
-    offer_rows = {row["offer_id"]: row for row in repository.candidate_offers(
+    offer_rows_list = repository.candidate_offers(
         event_id, sorted({key.split(":", 1)[1] for key in impact.shortfall})
-    )}
-    pre_event_cost = 0.0
-    for allocation in proposal.allocations:
-        row = offer_rows.get(allocation["offer_id"], {})
-        fx = float(row.get("fx_rate") or 1.0)
-        base = float(row.get("price_per_quote_unit", 0)) / max(int(row.get("pieces_per_quote_unit", 1)), 1) * fx
-        pre_event_cost += (base + float(row.get("freight_per_piece_inr", 0))) * int(allocation["quantity_pieces"])
+    )
+    pre_event_cost = pre_disruption_baseline_cost(proposal.allocations, offer_rows_list)
     proposal.pre_event_cost_inr = round(pre_event_cost, 2)
     proposal.cost_delta_inr = round(proposal.candidate_cost_inr - proposal.pre_event_cost_inr, 2)
     required = {key.split(":", 1)[1]: value for key, value in impact.shortfall.items()}
     authority = float((spec.get("user_request") or {}).get("extra_cost_limit_inr", 600000))
     validation = CandidatePlanner(repository).validate(
-        event_id, proposal, required, authority, proposal.pre_event_cost_inr
+        event_id, proposal, required, authority, proposal.pre_event_cost_inr, deadlines=deadlines
     )
     runtime_items = []
     if spec.get("runtime_fault"):

@@ -9,7 +9,7 @@ Use four agent nodes, risk-based human escalation, and one deterministic backend
 persistence step:
 
 1. Investigate Agent
-2. Propose Agent
+2. Impact Agent
 3. Propose Agent
 4. Validate and Risk Agent
 5. Human escalation only when required
@@ -31,15 +31,21 @@ flowchart TD
     I --> X["Impact Agent"]
     X --> P["Propose Agent"]
     P --> V["Validate and Risk Agent"]
-    V -->|"Invalid"| P
-    V -->|"Low-risk/read-only"| A["Automatic answer or draft"]
-    V -->|"Commit or critical exception"| H["Authenticated human approver"]
+    V -->|"AUTO_COMPLETE (low-risk/read-only)"| A["Automatic answer"]
+    V -->|"HUMAN_REQUIRED (allocations/commit)"| H["Authenticated human approver"]
+    V -->|"BLOCKED / NO_FEASIBLE_PLAN"| B["Blocked escalation report"]
+    H -->|"Request re-plan (POST /plans/{id}/replan)"| P
     H -->|"Reject"| R["Record rejection"]
-    H -->|"Approve"| RV["Backend revalidation"]
-    RV -->|"Stale or changed"| P
+    H -->|"Approve"| RV["Postgres approve_plan revalidation"]
+    RV -->|"Stale or rule drift (HTTP 409)"| B
     RV -->|"Still valid"| C["Atomic persist and reservation"]
     C --> N["Allowlisted notification worker"]
 ```
+
+*(Note: In `graph.py`, `route_after_validation` routes directly to `automatic`,
+`human`, or `blocked` — there is no hidden automatic retry loop inside the
+graph. Revisions happen explicitly when an Approver triggers
+`POST /plans/{id}/replan` or an Analyst re-runs the investigation.)*
 
 ## Agent responsibilities
 

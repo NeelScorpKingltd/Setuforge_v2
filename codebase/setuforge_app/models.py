@@ -22,6 +22,7 @@ class AssistantResponse(BaseModel):
     evidence: list[dict[str, Any]] = Field(default_factory=list)
     model_used: str
     conversation_id: str | None = None
+    usage: dict[str, Any] = Field(default_factory=dict)
 
 
 class ApprovalRequest(BaseModel):
@@ -30,6 +31,20 @@ class ApprovalRequest(BaseModel):
     plan_version: int = Field(ge=1)
     decision: Literal["APPROVE", "REJECT"]
     idempotency_key: str = Field(min_length=8, max_length=120)
+    note: str = Field(default="", max_length=1000)
+    override_authority: bool = False
+
+
+class PlanSubmitRequest(BaseModel):
+    """Analyst request promoting a single draft plan into the approval queue."""
+
+    note: str = Field(default="", max_length=1000)
+
+
+class PlanReplanRequest(BaseModel):
+    """Approver feedback sending a submitted plan back for re-planning."""
+
+    note: str = Field(min_length=3, max_length=1000)
 
 
 class IncidentCreateRequest(BaseModel):
@@ -50,10 +65,43 @@ class IncidentResolutionRequest(BaseModel):
     note: str = Field(default="Resolved from the Admin incidents screen.", max_length=1000)
 
 
+RoleName = Literal["ADMIN", "ANALYST", "APPROVER", "VIEWER"]
+
+
 class AuthoritySettingsRequest(BaseModel):
     """Admin-only update for the extra-cost approval authority."""
 
     extra_cost_authority_inr: float = Field(gt=0, le=1_000_000_000_000)
+
+
+class FxRateUpsertRequest(BaseModel):
+    """Admin-only authorized FX rate entry to INR for a business date."""
+
+    from_currency: str = Field(min_length=3, max_length=3, pattern=r"^[A-Za-z]{3}$")
+    rate: float = Field(gt=0, le=1_000_000)
+    valid_on: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    source_doc_id: str = Field(default="ADMIN_FX", min_length=1, max_length=120)
+
+
+class AdminUserCreateRequest(BaseModel):
+    """Admin-only user provisioning request with server-assigned application role."""
+
+    email: str = Field(min_length=5, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    password: str = Field(min_length=8, max_length=128)
+    role: RoleName = "VIEWER"
+    email_confirm: bool = True
+
+
+class AdminUserRoleUpdateRequest(BaseModel):
+    """Admin-only update for an existing user's server-side role."""
+
+    role: RoleName
+
+
+class NotificationStatusUpdateRequest(BaseModel):
+    """Record delivery or recipient acknowledgement for a queued notification."""
+
+    status: Literal["DELIVERED", "ACKNOWLEDGED"]
 
 
 class ConversationSummary(BaseModel):
@@ -71,6 +119,7 @@ class ConversationMessage(BaseModel):
     role: Literal["user", "assistant"]
     content: str
     created_at: str
+    evidence: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class EvidenceRefModel(BaseModel):
@@ -99,6 +148,7 @@ class ImpactResult(BaseModel):
     affected_orders: list[str] = Field(default_factory=list)
     requirements: dict[str, int] = Field(default_factory=dict)
     production_deadlines: dict[str, str] = Field(default_factory=dict)
+    component_deadlines: dict[str, str] = Field(default_factory=dict)
     available_inventory: dict[str, int] = Field(default_factory=dict)
     timely_inbound: dict[str, int] = Field(default_factory=dict)
     shortfall: dict[str, int] = Field(default_factory=dict)
@@ -113,6 +163,7 @@ class PlanProposal(BaseModel):
     plan_id: str
     incident_id: str
     version: int = 1
+    strategy: str = "COST"
     allocations: list[dict[str, Any]] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
     candidate_cost_inr: float = 0.0

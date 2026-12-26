@@ -298,6 +298,172 @@ retain the text reference but run an explicit provenance-integrity check.
 references. They cannot be represented as normal SQL foreign keys without
 separate owner tables. The application should validate them in service code.
 
+### 1.2 Application-owned runtime schema (`14` tables, `001_runtime.sql` + `004`–`008`)
+
+In live Supabase Postgres (`setuforge_v2`), the **`24` supplied source tables** above are paired with **`14` application-owned runtime tables** = **`38` public tables total**. All operational writes go strictly into these runtime tables (the seed source tables remain untouched by normal workflows).
+
+```mermaid
+erDiagram
+    incidents ||--o{ plans : incident_id
+    workflow_runs ||--o{ workflow_trace_events : run_id
+    plans ||--o{ plan_allocations : plan_id
+    plans ||--o{ plan_validations : plan_id
+    plans ||--o{ approvals : plan_id
+    plans ||--o{ reservations : plan_id
+    plans ||--o{ notifications : plan_id
+    assistant_conversations ||--o{ assistant_messages : conversation_id
+
+    incidents {
+        TEXT incident_id PK
+        TEXT event_id
+        TEXT status
+        DATE snapshot_date
+        TIMESTAMPTZ created_at
+    }
+    workflow_runs {
+        UUID run_id PK
+        TEXT operation
+        TEXT incident_id
+        TEXT actor_id
+        TEXT status
+        TEXT route
+        TIMESTAMPTZ started_at
+        TIMESTAMPTZ completed_at
+        TEXT error_code
+    }
+    workflow_trace_events {
+        BIGSERIAL trace_id PK
+        UUID run_id FK
+        TEXT step_name
+        TEXT status
+        JSONB summary
+        TIMESTAMPTZ created_at
+    }
+    plans {
+        TEXT plan_id PK
+        TEXT incident_id FK
+        INTEGER version UK
+        TEXT status
+        TEXT strategy
+        NUMERIC candidate_cost_inr
+        NUMERIC extra_cost_inr
+        TEXT created_by
+        TEXT submitted_by
+        TEXT submitted_by_email
+        TIMESTAMPTZ submitted_at
+        TEXT submission_note
+        TEXT decision_note
+        JSONB inventory_snapshot
+        TIMESTAMPTZ created_at
+    }
+    plan_allocations {
+        TEXT plan_id PK, FK
+        TEXT offer_id PK
+        TEXT component_id PK
+        TEXT supplier_id
+        INTEGER quantity_pieces
+    }
+    plan_validations {
+        BIGSERIAL validation_id PK
+        TEXT plan_id FK
+        TEXT rule_code
+        BOOLEAN passed
+        TEXT message
+        TIMESTAMPTZ checked_at
+    }
+    approvals {
+        BIGSERIAL approval_id PK
+        TEXT plan_id FK
+        INTEGER plan_version
+        TEXT actor_id
+        TEXT decision
+        TEXT idempotency_key UK
+        TIMESTAMPTZ decided_at
+    }
+    reservations {
+        BIGSERIAL reservation_id PK
+        TEXT plan_id FK
+        TEXT offer_id
+        TEXT component_id
+        INTEGER quantity_pieces
+        TIMESTAMPTZ created_at
+    }
+    notifications {
+        BIGSERIAL notification_id PK
+        TEXT plan_id FK
+        TEXT recipient
+        TEXT message
+        TEXT status
+        TEXT provider_request_id
+        TEXT idempotency_key UK
+        TEXT last_error
+        INTEGER attempts
+        TIMESTAMPTZ next_attempt_at
+        TIMESTAMPTZ provider_accepted_at
+        TIMESTAMPTZ delivered_at
+        TIMESTAMPTZ acknowledged_at
+        TIMESTAMPTZ updated_at
+    }
+    business_settings {
+        TEXT setting_key PK
+        NUMERIC numeric_value
+        TEXT updated_by
+        TIMESTAMPTZ updated_at
+    }
+    business_setting_audit {
+        BIGSERIAL audit_id PK
+        TEXT setting_key
+        NUMERIC old_numeric_value
+        NUMERIC new_numeric_value
+        TEXT changed_by
+        TIMESTAMPTZ changed_at
+    }
+    assistant_usage {
+        UUID request_id PK
+        TEXT user_role
+        TEXT question
+        TEXT model_name
+        INTEGER input_tokens
+        INTEGER output_tokens
+        INTEGER latency_ms
+        NUMERIC estimated_cost_inr
+        TIMESTAMPTZ created_at
+    }
+    assistant_conversations {
+        UUID conversation_id PK
+        UUID user_id
+        TEXT title
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+    assistant_messages {
+        BIGSERIAL message_id PK
+        UUID conversation_id FK
+        UUID user_id
+        TEXT role
+        TEXT content
+        JSONB evidence
+        TIMESTAMPTZ created_at
+    }
+```
+
+| Runtime table | Primary key | Foreign keys & key constraints |
+|---|---|---|
+| `incidents` | `incident_id` | — (tracks `OPEN -> INVESTIGATED -> PENDING_APPROVAL -> PLAN_APPROVED -> RESOLVED`) |
+| `workflow_runs` | `run_id` (`uuid`) | — (redacted run header; no prompts or secrets) |
+| `workflow_trace_events` | `trace_id` (`bigserial`) | `run_id -> workflow_runs.run_id` (`ON DELETE CASCADE`) |
+| `plans` | `plan_id` | `incident_id -> incidents.incident_id`; `UNIQUE (incident_id, version)`; `inventory_snapshot jsonb` added in `007` |
+| `plan_allocations` | `(plan_id, offer_id, component_id)` | `plan_id -> plans.plan_id`; `CHECK (quantity_pieces > 0)` |
+| `plan_validations` | `validation_id` (`bigserial`) | `plan_id -> plans.plan_id` |
+| `approvals` | `approval_id` (`bigserial`) | `plan_id -> plans.plan_id`; `idempotency_key UNIQUE` |
+| `reservations` | `reservation_id` (`bigserial`) | `plan_id -> plans.plan_id`; `CHECK (quantity_pieces > 0)`; `UNIQUE (plan_id, offer_id, component_id)` |
+| `notifications` | `notification_id` (`bigserial`) | `plan_id -> plans.plan_id`; `idempotency_key UNIQUE`; `provider_accepted_at`, `delivered_at`, `acknowledged_at` added in `008` |
+| `business_settings` | `setting_key` | `CHECK (numeric_value > 0)`; seeds `extra_cost_authority_inr = 600000` |
+| `business_setting_audit` | `audit_id` (`bigserial`) | — (append-only setting change log) |
+| `assistant_usage` | `request_id` (`uuid`) | — (per-query token, latency, and estimated INR cost log) |
+| `assistant_conversations` | `conversation_id` (`uuid`) | `user_id` scoped to Supabase Auth user |
+| `assistant_messages` | `message_id` (`bigserial`) | `conversation_id -> assistant_conversations.conversation_id` (`ON DELETE CASCADE`); `CHECK (role IN ('user', 'assistant'))` |
+
 ## 2. Primary-key and foreign-key catalog
 
 | Table | Primary key | Foreign keys |
@@ -327,18 +493,30 @@ separate owner tables. The application should validate them in service code.
 | operational_events | `log_id` | polymorphic `entity_id`; no SQL FK |
 | metadata | `key` | — |
 
-## 3. Where the current views fit
+## 3. Reporting views, security hardening & atomic RPCs (`002`, `006`, `007`, `008`)
 
-The source schema already contains two useful operational views:
+All three public views run with `WITH (security_invoker = true)` (enforced in `002_overview_views.sql` and `006_pilot_hardening.sql`):
 
-- `v_open_component_demand`: expands only open orders through the BOM. It is a
-  demand view, not a procurement plan.
-- `v_available_inventory`: calculates `on_hand - reserved_elsewhere - quarantine`.
-  It is an availability view, not a reservation ledger.
+- `v_open_component_demand`: expands only open orders through the BOM (demand view, not a procurement plan).
+- `v_available_inventory`: calculates `on_hand_pieces - reserved_elsewhere_pieces - quarantine_pieces` (availability view, not a reservation ledger).
+- `v_supplier_historical_reliability` (`codebase/migrations/002_overview_views.sql`): aggregates `historical_purchase_orders` joined with `historical_receipts` per `supplier_id` (`po_count`, `historical_otd_pct`, `historical_reject_pct`) so the Overview control room compares empirical delivery reliability against stated `suppliers.on_time_rate` without hitting PostgREST row limits.
 
-The application should add its own views for affected orders, timely inbound,
-validated offers and plan-cost comparison, while keeping the original source
-views unchanged.
+### Security hardening (`006_pilot_hardening.sql`)
+
+- **Default-deny RLS** enabled on all **`38` public tables** (`24` source + `14` runtime).
+- Both runtime RPCs pin `SET search_path = public`.
+- `REVOKE ALL ON FUNCTION ... FROM public, anon, authenticated;` and `GRANT EXECUTE ... TO service_role;` so browser clients can never mutate workflow state directly through PostgREST.
+
+### Atomic runtime RPCs (`001_runtime.sql`, `003`–`007`)
+
+- `persist_plan(p_incident_id, p_event_id, p_snapshot_date, p_plan, p_validation, p_actor_id)`: atomically upserts `incidents`, writes `plans`, `plan_allocations`, and `plan_validations`, and captures `plans.inventory_snapshot` (`plant_id:component_id -> usable_pieces`) for commit-time drift detection.
+- `approve_plan(p_plan_id, p_plan_version, p_actor_id, p_decision, p_idempotency_key, p_allow_authority_override)`: acquires row locks in deterministic order **`plans -> incidents -> supplier_capacity -> inventory` (`FOR UPDATE`)**, enforces idempotent replay on `approvals.idempotency_key` and one approved plan per incident, then revalidates:
+  1. live `business_settings.extra_cost_authority_inr` (unless `p_allow_authority_override` is explicitly granted for `ADMIN`),
+  2. offer existence, `suppliers.active = 1`, `offer_cap_pieces`, `valid_until`, `moq_pieces`, and `order_multiple_pieces`,
+  3. `EXISTS` approved qualification valid at `expected_arrival_date`,
+  4. `supplier_capacity` window coverage and 7-day freshness (`(snapshot_date - left(as_of, 10)::date) <= 7`), and
+  5. live usable inventory against `plans.inventory_snapshot` (raises `usable inventory changed since plan creation; replan required` on drop).
+  On success, atomically records `approvals`, inserts `reservations`, marks sibling `PENDING_APPROVAL` plans `SUPERSEDED`, and transitions `incidents.status` to `PLAN_APPROVED`.
 
 ## 4. Is a star schema useful here?
 
@@ -441,18 +619,20 @@ Recommended rule:
 > Use normalized Postgres tables for decisions and a star schema for questions,
 > metrics and trend analysis.
 
-## 6. Implementation sequence
+## 6. Implementation sequence & status
 
-1. Load the supplied schema and data into a staging schema.
-2. Validate counts, keys, dates, units and evidence references.
-3. Create normalized application tables for plans, approvals and reservations.
-4. Implement deterministic calculations against normalized operational tables.
-5. Add audit and usage events.
-6. Build reporting views first.
-7. Add star-schema tables only when dashboard queries become repetitive or slow.
-8. Refresh analytics asynchronously; never block approval on dashboard ETL.
-9. Compare star-schema aggregates against operational queries.
-10. Keep the star schema read-only for application users.
+| Step | Milestone | Status |
+|---|---|---|
+| 1 | Load supplied schema and seed snapshot (`000_source_schema.sql`, 24 CSV tables / 3,190 rows) | **Implemented** (`setuforge_v2`) |
+| 2 | Validate counts, keys, dates, units, and evidence references | **Implemented** |
+| 3 | Create normalized application runtime tables (`001_runtime.sql`, `004`, `007`, `008` — 14 tables) | **Implemented** (`setuforge_v2`) |
+| 4 | Implement deterministic calculations, `FOR UPDATE` RPCs, and commit-time revalidation (`003`, `005`–`007`) | **Implemented** (`setuforge_v2`) |
+| 5 | Add audit, workflow trace, assistant usage, and RLS hardening (`006`) | **Implemented** (`setuforge_v2`) |
+| 6 | Build `security_invoker` reporting views (`002_overview_views.sql`) | **Implemented** (`setuforge_v2`) |
+| 7 | Add star-schema tables when dashboard queries become repetitive or slow | *Deferred Post-MVP* |
+| 8 | Refresh analytics asynchronously; never block approval on dashboard ETL | *Deferred Post-MVP* |
+| 9 | Compare star-schema aggregates against operational queries | *Deferred Post-MVP* |
+| 10 | Keep the star schema read-only for application users | *Deferred Post-MVP* |
 
 ## Final recommendation
 

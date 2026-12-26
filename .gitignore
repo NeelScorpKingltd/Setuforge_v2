@@ -1,0 +1,38 @@
+# Environment & secrets
+.env
+.env.*
+!**/.env.example
+*.pem
+*.key
+*.p12
+
+# Virtual environments
+.venv/
+venv/
+
+# Python caches & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Transient database, log & temp files
+*.log
+*.tmp
+*.bak
+*.db-journal
+*.db-wal
+*.db-shm
+
+# OS & editor files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

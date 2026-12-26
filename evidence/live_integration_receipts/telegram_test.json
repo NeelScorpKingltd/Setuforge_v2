@@ -1,12 +1,22 @@
 {
   "provider": "Telegram Bot API",
-  "operation": "sendMessage",
-  "observed_at_utc": "2026-12-20T11:26:04.449114+00:00",
+  "operation": "notification_worker_dispatch_after_approval",
+  "observed_at_utc": "2026-12-25T22:20:57.825103+00:00",
   "destination_alias": "configured_telegram_chat",
+  "recipient_consent_alias": "opted_in_reviewer_alias",
   "token_redacted": true,
-  "http_status": 200,
-  "provider_ok": true,
-  "provider_message_id": 6,
+  "plan_id": "PLAN-EVT001-V1",
+  "notification_id": 1,
+  "worker_result": {
+    "note": "already_processed"
+  },
+  "status": "ACCEPTED",
+  "provider_message_id": "4",
+  "provider_accepted_at": "2026-12-25T21:45:11.407215+00:00",
+  "delivered_at": null,
+  "acknowledged_at": null,
+  "recipient_acknowledged": false,
+  "note": "Provider API acceptance (ACCEPTED) proves Telegram accepted sendMessage; recipient read/acknowledgement remains a separate ACKNOWLEDGED state.",
   "outcome": "ACCEPTED",
   "error": null
 }

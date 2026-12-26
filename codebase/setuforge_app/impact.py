@@ -2,6 +2,8 @@
 
 from collections import defaultdict
 from datetime import date, timedelta
+from typing import Any
+
 from .models import EvidenceRefModel, ImpactResult
 from .repositories import SQLiteOperationsRepository
 
@@ -31,6 +33,8 @@ class ImpactCalculator:
         grouped_inbound: dict[str, int] = defaultdict(int)
         grouped_shortfall: dict[str, int] = defaultdict(int)
         deadlines: dict[str, str] = {}
+        shortfall_deadlines: dict[str, str] = {}
+        demand_deadlines: dict[str, str] = {}
         affected_orders: set[str] = set()
         order_details: dict[str, dict[str, Any]] = {}
 
@@ -69,6 +73,10 @@ class ImpactCalculator:
                 remaining -= used
 
             grouped_shortfall[key] += max(0, remaining)
+            if key not in demand_deadlines or deadline < demand_deadlines[key]:
+                demand_deadlines[key] = deadline
+            if remaining > 0 and (key not in shortfall_deadlines or deadline < shortfall_deadlines[key]):
+                shortfall_deadlines[key] = deadline
 
         # Recalculate the gap with Critical and High customer demand consuming
         # stock first. This is a separate planning target; the normal shortfall
@@ -114,11 +122,16 @@ class ImpactCalculator:
             EvidenceRefModel(source_type="sql", source_id="inventory", observed_at=""),
             EvidenceRefModel(source_type="sql", source_id="inbound_shipments", observed_at=""),
         ]
+        component_deadlines = {
+            key: shortfall_deadlines.get(key) or demand_deadlines[key]
+            for key in demand_deadlines
+        }
         return ImpactResult(
             incident_id=event_id,
             affected_orders=sorted(affected_orders),
             requirements=dict(grouped_demand),
             production_deadlines=deadlines,
+            component_deadlines=component_deadlines,
             available_inventory=dict(grouped_inventory),
             timely_inbound=dict(grouped_inbound),
             shortfall=dict(grouped_shortfall),

@@ -26,7 +26,7 @@ setup(
         "python-dotenv>=1.0,<2",
         "langgraph>=0.2,<1",
         "supabase>=2.7,<3",
-        "pinecone>=5,<7",
+        "pinecone>=10",
         "reportlab>=4.2,<5",
         "pytest>=8,<9",
     ],

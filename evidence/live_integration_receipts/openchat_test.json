@@ -1,20 +1,15 @@
 {
-  "provider": "OpenAI-compatible OpenChat endpoint",
-  "operation": "chat.completions",
-  "observed_at_utc": "2026-12-20T11:24:40.764883+00:00",
+  "provider": "OpenAI (OpenChat-compatible)",
   "model": "gpt-4o-mini",
-  "endpoint_host": "api.openai.com",
-  "api_key_redacted": true,
-  "http_status": 200,
-  "provider_ok": true,
-  "latency_ms": 2064.64,
-  "usage": {
-    "prompt_tokens": 25,
-    "completion_tokens": 25,
-    "total_tokens": 50
-  },
-  "estimated_cost_usd": 1.875e-05,
-  "pricing_basis": "GPT-4o-mini list-price estimate; provider billing remains authoritative",
-  "outcome": "ACCEPTED",
-  "error": null
+  "observed_at_utc": "2026-12-25T22:34:10.641647+00:00",
+  "benchmark_runs_completed": 50,
+  "investigations": 10,
+  "questions_primary": 20,
+  "questions_alt_a": 20,
+  "total_input_tokens": 69985,
+  "total_output_tokens": 8974,
+  "total_estimated_cost_inr": 1.3341,
+  "budget_ceiling_inr": 500.0,
+  "within_budget": true,
+  "secrets_redacted": true
 }

@@ -1,18 +1,36 @@
 {
   "provider": "Supabase Postgres",
-  "operation": "runtime migration and authority seed",
-  "observed_at_utc": "2026-12-20T11:23:56Z",
-  "migration_file": "codebase/migrations/001_runtime.sql",
+  "operation": "runtime_migrations_and_security_hardening",
+  "observed_at_utc": "2026-12-25T22:20:57.825103+00:00",
+  "migrations_applied": [
+    "000_source_schema.sql",
+    "001_runtime.sql",
+    "002_overview_views.sql",
+    "003_fix_approve_plan_rpc.sql",
+    "004_approval_queue.sql",
+    "005_incident_lifecycle.sql",
+    "006_pilot_hardening.sql",
+    "007_commit_revalidation.sql",
+    "008_notification_states.sql"
+  ],
   "additional_objects": [
     "public.business_settings",
-    "public.business_setting_audit"
+    "public.business_setting_audit",
+    "public.v_supplier_historical_reliability",
+    "public.plans.inventory_snapshot",
+    "public.notifications.provider_accepted_at",
+    "public.notifications.delivered_at",
+    "public.notifications.acknowledged_at"
   ],
   "migration_result": "APPLIED",
-  "grants_result": "APPLIED_TO_SERVICE_ROLE",
+  "rls_enabled_public_tables": 38,
+  "views_security_invoker": true,
+  "rpc_search_path_pinned": true,
+  "grants_result": "APPLIED_TO_SERVICE_ROLE_ONLY",
   "verification": {
     "business_settings_readable": true,
     "business_setting_audit_readable": true,
-    "seeded_setting_key": "approval_extra_cost_authority_inr",
+    "seeded_setting_key": "extra_cost_authority_inr",
     "seeded_numeric_value_inr": 600000,
     "updated_by_alias": "migration"
   },
